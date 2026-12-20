@@ -213,7 +213,7 @@ export function SettingsPage() {
           <Button className="w-full sm:w-auto" onClick={exportJson}><Download size={16} /> {t('set.export')}</Button>
           <Button className="w-full sm:w-auto" variant="secondary" onClick={() => fileRef.current?.click()}><Upload size={16} /> {t('set.import')}</Button>
           <Button className="w-full sm:w-auto" variant="secondary" onClick={exportCsv}><FileSpreadsheet size={16} /> {t('set.csv')}</Button>
-          <Button className="w-full sm:w-auto" variant="secondary" onClick={restoreIndexedDb} disabled={!indexedSnapshot || snapshotLoading}>
+          <Button className="w-full sm:w-auto" variant="secondary" onClick={restoreIndexedDb} disabled={snapshotLoading}>
             {snapshotLoading ? t('set.indexedChecking') : t('set.indexedRestore')}
           </Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = '' }} />
