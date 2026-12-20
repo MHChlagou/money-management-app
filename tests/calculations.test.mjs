@@ -266,7 +266,7 @@ test('monthly-equivalent recurring costs respect zero- and three-decimal currenc
 
 test('credit progress rounds remaining installments using the selected currency precision', () => {
   const item = recurring({ amount: 10.5555, intervalMonths: 1, startMonth: '2026-01', endMonth: '2026-03' })
-  assert.equal(creditProgress(item, '2026-01', 'EUR').remaining, 21.12)
+  assert.equal(creditProgress(item, '2026-01', 'EUR').remaining, 21.11)
   assert.equal(creditProgress(item, '2026-01', 'JPY').remaining, 21)
   assert.equal(creditProgress(item, '2026-01', 'KWD').remaining, 21.111)
 })
