@@ -22,7 +22,8 @@ The current localStorage store also remains the active persistence layer. Indexe
 ### 3.0.1 — Financial correctness
 - Adopt currency-aware minor units in domain calculations and input/output boundaries.
 - Add migration fixtures and automated regression tests for existing state versions (completed).
-- Test recurring schedules, date boundaries, transfers, savings contributions, and loan schedules.
+- Test recurring schedules, date boundaries, savings contributions, and loan schedules (in progress; transfers remain part of the future ledger model).
+- Upcoming-payment windows now iterate across any number of months, with deterministic boundary tests.
 - Inject a clock into date-dependent calculation functions (completed).
 
 ### 3.1 — Ledger and accounts
