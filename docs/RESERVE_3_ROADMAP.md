@@ -49,7 +49,8 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Manual ledger movements can be categorized for later spending analysis.
 - Added optional monthly category-budget rollover, with deficit protection and a January reset.
 - Added optional loan amortization inputs (principal, annual rate, extra installment payment) and a deterministic payoff schedule with total interest and payoff date.
-- Next: annual budgets, emergency-fund coverage, and scenario projections.
+- Added emergency-fund coverage estimates using user-marked essential categories, designated savings pots, and the previous three completed months.
+- Next: annual budgets and scenario projections.
 - Model loans with principal, interest rate, payment schedule, fees, and early repayment.
 - Keep calculations deterministic and explainable.
 
