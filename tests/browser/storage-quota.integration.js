@@ -103,7 +103,7 @@ const run = async () => {
   if (!localStorageQuotaObserved) {
     throw new Error(`Native localStorage did not raise QuotaExceededError after ${localStorageChunks} chunks`)
   }
-  const saveResult = saveLocalState(() => localStorage, 'reserve-quota-new-snapshot', { version: 4 })
+  const saveResult = saveLocalState(() => localStorage, 'reserve-quota-new-snapshot', { version: 4, payload: 'x'.repeat(128 * 1024) })
   if (saveResult !== false) throw new Error('Application localStorage helper reported success after native quota exhaustion')
   if (localStorage.getItem('reserve-quota-sentinel') !== 'last-known-good') {
     throw new Error('The previous valid localStorage snapshot was lost after a quota failure')
