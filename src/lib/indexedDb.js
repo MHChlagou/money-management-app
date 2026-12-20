@@ -58,14 +58,6 @@ export const readIndexedDbSnapshot = async (factory = globalThis.indexedDB) => {
   }
 }
 
-// Attach transaction listeners immediately: a transaction may complete in the same
-// task as its final request, before an await continuation gets a chance to run.
-const transactionDone = (transaction, label) => new Promise((resolve, reject) => {
-  transaction.oncomplete = resolve
-  transaction.onabort = () => reject(transaction.error ?? new Error(`IndexedDB ${label} aborted`))
-  transaction.onerror = () => reject(transaction.error ?? new Error(`IndexedDB ${label} failed`))
-})
-
 /**
  * Shadow-copy the canonical localStorage state to IndexedDB and verify the stored value.
  * localStorage remains authoritative until a separate, explicitly tested cutover.
