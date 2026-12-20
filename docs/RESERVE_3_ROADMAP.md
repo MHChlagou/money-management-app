@@ -60,6 +60,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 
 ### 3.3 — Planning and analytics (foundation in progress)
 - Added a live net-worth summary across account assets and liabilities.
+- Added a historical month-end net-worth trend, accounting for account creation dates and signed ledger movements, with a bilingual chart and assets/debt breakdown.
 - Manual ledger movements can be categorized for later spending analysis.
 - Added optional monthly category-budget rollover, with deficit protection and a January reset.
 - Added optional loan amortization inputs (principal, annual rate, extra installment payment) and a deterministic payoff schedule with total interest and payoff date.
