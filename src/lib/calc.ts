@@ -123,12 +123,26 @@ export const byCategory = (state: AppState, key: string): CategoryTotal[] => {
     .sort((a, b) => b.amount - a.amount)
 }
 
+/** Effective budget for a month, including unused allowance carried forward within the same year. */
+export const budgetAllowance = (state: AppState, category: Category, key: string): number => {
+  const base = category.budget ?? 0
+  if (!category.rollover || base <= 0) return base
+  const { year, month } = splitKey(key)
+  let carry = 0
+  for (const previousKey of monthsOfYear(year).slice(0, month - 1)) {
+    const allowance = addMoney(base, carry, state.currency)
+    const spent = byCategory(state, previousKey).find((entry) => entry.category.id === category.id)?.amount ?? 0
+    carry = Math.max(0, subtractMoney(allowance, spent, state.currency))
+  }
+  return addMoney(base, carry, state.currency)
+}
+
 /** Budget status for every category that has a budget, whether or not anything was spent. */
 export const budgetStatus = (state: AppState, key: string): CategoryTotal[] => {
   const spent = new Map(byCategory(state, key).map((c) => [c.category.id, c.amount]))
   return state.categories
     .filter((c) => c.budget && c.budget > 0)
-    .map((c) => ({ category: c, amount: spent.get(c.id) ?? 0, share: (spent.get(c.id) ?? 0) / c.budget!, budget: c.budget }))
+    .map((c) => { const budget = budgetAllowance(state, c, key); return { category: c, amount: spent.get(c.id) ?? 0, share: budget > 0 ? (spent.get(c.id) ?? 0) / budget : 0, budget } })
     .sort((a, b) => b.share - a.share)
 }
 
