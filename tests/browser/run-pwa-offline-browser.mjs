@@ -39,7 +39,7 @@ try {
     '--no-default-browser-check',
     '--remote-debugging-port=9223',
     '--user-data-dir=/tmp/reserve-pwa-offline-browser-test',
-    url,
+    'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] })
 
   let browserError = ''
@@ -51,7 +51,7 @@ try {
     try {
       const response = await fetch('http://127.0.0.1:9223/json/list')
       const targets = await response.json()
-      target = targets.find((item) => item.type === 'page' && item.url.startsWith(url))
+      target = targets.find((item) => item.type === 'page')
       if (target?.webSocketDebuggerUrl) break
     } catch {}
     await delay(100)
@@ -66,8 +66,15 @@ try {
 
   let nextId = 0
   const pending = new Map()
+  const browserErrors = []
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data)
+    if (message.method === 'Runtime.exceptionThrown' || message.method === 'Log.entryAdded' || message.method === 'Network.loadingFailed') {
+      browserErrors.push(message)
+    }
+    if (message.method === 'Network.responseReceived' && message.params?.response?.status >= 400) {
+      browserErrors.push({ method: message.method, url: message.params.response.url, status: message.params.response.status })
+    }
     if (!message.id || !pending.has(message.id)) return
     const { resolve, reject } = pending.get(message.id)
     pending.delete(message.id)
@@ -96,14 +103,16 @@ try {
 
   await send('Page.enable')
   await send('Runtime.enable')
+  await send('Log.enable')
   await send('Network.enable')
+  await send('Page.navigate', { url })
 
   const online = await waitFor(
     'document.querySelector("#root")?.childElementCount > 0',
     'the Reserve app to render while online',
   ).catch(async (error) => {
-    const diagnostic = await evaluate('({ url: location.href, readyState: document.readyState, title: document.title, root: document.querySelector("#root")?.innerHTML?.slice(0, 1200), body: document.body.innerText?.slice(0, 600) })')
-    throw new Error(`${error.message}: ${JSON.stringify(diagnostic)}`)
+    const diagnostic = await evaluate('({ url: location.href, readyState: document.readyState, title: document.title, root: document.querySelector("#root")?.innerHTML?.slice(0, 1200), body: document.body.innerText?.slice(0, 600), resources: performance.getEntriesByType("resource").map((entry) => entry.name).slice(-20) })')
+    throw new Error(`${error.message}: ${JSON.stringify({ diagnostic, browserErrors })}`)
   })
   if (!online) throw new Error('Reserve did not render online')
 
