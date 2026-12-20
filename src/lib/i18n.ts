@@ -9,6 +9,7 @@ import type { Language, RecurringKind } from './types'
 const en = {
   // navigation and shared
   'nav.month': 'Month', 'nav.calendar': 'Calendar', 'nav.recurring': 'Recurring', 'nav.accounts': 'Accounts', 'nav.insights': 'Insights', 'nav.settings': 'Settings',
+  'accounts.assets': 'Assets', 'accounts.liabilities': 'Liabilities', 'accounts.netWorth': 'Net worth',
   'accounts.title': 'Accounts', 'accounts.subtitle': 'Track balances and movements locally on this device.',
   'accounts.yourAccounts': 'Your accounts', 'accounts.count': '{n} active', 'accounts.empty': 'Create an account to start tracking real balances.',
   'accounts.addAccount': 'Add an account', 'accounts.name': 'Account name', 'accounts.nameHint': 'Main bank, cash wallet, savings…',
@@ -164,6 +165,7 @@ export type Key = keyof typeof en
 
 const fr: Record<Key, string> = {
   'nav.month': 'Mois', 'nav.calendar': 'Calendrier', 'nav.recurring': 'Récurrents', 'nav.accounts': 'Comptes', 'nav.insights': 'Analyse', 'nav.settings': 'Réglages',
+  'accounts.assets': 'Actifs', 'accounts.liabilities': 'Passifs', 'accounts.netWorth': 'Patrimoine net',
   'accounts.title': 'Comptes', 'accounts.subtitle': 'Suivez vos soldes et mouvements localement sur cet appareil.',
   'accounts.yourAccounts': 'Vos comptes', 'accounts.count': '{n} actifs', 'accounts.empty': 'Créez un compte pour commencer à suivre vos soldes réels.',
   'accounts.addAccount': 'Ajouter un compte', 'accounts.name': 'Nom du compte', 'accounts.nameHint': 'Banque principale, espèces, épargne…',
