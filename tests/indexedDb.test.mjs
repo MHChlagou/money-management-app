@@ -41,8 +41,9 @@ class FakeTransaction {
   onabort = null
   onerror = null
 
-  constructor(records) {
+  constructor(records, failWrite = false) {
     this.records = records
+    this.failWrite = failWrite
   }
 
   objectStore() {
@@ -50,6 +51,11 @@ class FakeTransaction {
       put: (value, key) => {
         const request = new FakeRequest()
         queueMicrotask(() => {
+          if (this.failWrite) {
+            this.error = new Error('simulated interrupted write')
+            this.onabort?.()
+            return
+          }
           this.records.set(key, structuredClone(value))
           request.result = key
           request.onsuccess?.()
@@ -71,11 +77,11 @@ class FakeTransaction {
   }
 }
 
-const fakeIndexedDb = () => {
+const fakeIndexedDb = ({ failWrite = false } = {}) => {
   const records = new Map()
   const db = {
     objectStoreNames: { contains: () => true },
-    transaction: () => new FakeTransaction(records),
+    transaction: () => new FakeTransaction(records, failWrite),
     close() {},
   }
   return {
@@ -117,4 +123,10 @@ test('returns no recovery snapshot when IndexedDB is unavailable or the stored v
   const factory = fakeIndexedDb()
   factory.records.set('app-state', { format: 'wrong', version: 1, savedAt: 'now', state })
   assert.equal(await readIndexedDbSnapshot(factory), null)
+})
+
+test('does not report success when the IndexedDB write transaction is interrupted', async () => {
+  const factory = fakeIndexedDb({ failWrite: true })
+  assert.equal(await mirrorStateToIndexedDB(state, factory), false)
+  assert.equal(factory.records.has('app-state'), false)
 })
