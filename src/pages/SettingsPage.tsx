@@ -233,10 +233,11 @@ function CategoryForm({ initial, onSave, onDelete, onCancel }: { initial?: Categ
   const [icon, setIcon] = useState(initial?.icon ?? '🏷️')
   const [color, setColor] = useState(initial?.color ?? CATEGORY_COLORS[8])
   const [budget, setBudget] = useState(initial?.budget ? String(initial.budget) : '')
+  const [rollover, setRollover] = useState(initial?.rollover ?? false)
   const valid = name.trim().length > 0
   const finalName = () => (initial && name.trim() === categoryName(initial.id, initial.name) ? initial.name : name.trim())
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: finalName(), icon, color, budget: parseAmount(budget) > 0 ? parseAmount(budget) : undefined }) }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: finalName(), icon, color, budget: parseAmount(budget) > 0 ? parseAmount(budget) : undefined, rollover: parseAmount(budget) > 0 && rollover ? true : undefined }) }} className="space-y-4">
       <div className="flex items-center gap-3">
         <CategoryDot icon={icon} color={color} size="lg" />
         <Field label={t('cat.name')}><Input value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder={t('cat.namePlaceholder')} /></Field>
@@ -252,6 +253,7 @@ function CategoryForm({ initial, onSave, onDelete, onCancel }: { initial?: Categ
         </div>
       </Field>
       <Field label={t('cat.budget')} hint={t('cat.budgetHint')}><AmountInput value={budget} onChange={setBudget} /></Field>
+      <label className="flex items-start gap-2 text-sm text-ink/80"><input type="checkbox" checked={rollover} onChange={(e) => setRollover(e.target.checked)} disabled={parseAmount(budget) <= 0} className="mt-0.5 size-4 accent-tide-600" /><span>{t('cat.rollover')}</span></label>
       <div className="flex items-center justify-between gap-2 pt-2">
         {onDelete ? <IconButton label={t('cat.delete')} className="text-ebb-600" onClick={onDelete}><Trash2 size={18} /></IconButton> : <span />}
         <div className="flex gap-2">
