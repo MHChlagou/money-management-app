@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { emptyMonth, emptyState, type AppState, type MonthRecord, type OneOffExpense } from './types'
 import { migrate } from './migrations'
+import { parseBackup } from './backup'
 import { loadLocalState } from './storageBootstrap'
 import { mirrorStateToIndexedDB } from './indexedDb.js'
 export { migrate } from './migrations'
@@ -22,7 +23,11 @@ const setStorageStatus = (next: StorageStatus) => {
 }
 
 
-const loaded = loadLocalState(() => localStorage, STORAGE_KEY, migrate, emptyState)
+const loaded = loadLocalState(() => localStorage, STORAGE_KEY, migrate, emptyState, (next) => {
+  // Treat structurally invalid persisted data as a recovery case, never as a snapshot source.
+  parseBackup(next)
+  return next
+})
 let recoveryPending = loaded.source === 'invalid'
 if (recoveryPending) storageStatus = 'recovery'
 let state: AppState = loaded.state
