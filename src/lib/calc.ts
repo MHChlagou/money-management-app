@@ -148,15 +148,25 @@ export const byKind = (lines: ResolvedLine[], currency = 'EUR') => {
 
 /** Recurring payments due within the next `days` days from today, crossing into next month if needed. */
 export const upcomingPayments = (state: AppState, days = 7, now = new Date()): (DayEntry & { monthKey: string })[] => {
-  const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  const today = now.getDate()
-  const last = daysInMonth(nowKey)
-  const nextKey = shiftMonthKey(nowKey, 1)
+  const windowDays = Number.isFinite(days) ? Math.max(0, Math.floor(days)) : 0
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const end = new Date(start)
+  end.setDate(end.getDate() + windowDays)
+  const cursor = new Date(start.getFullYear(), start.getMonth(), 1)
   const out: (DayEntry & { monthKey: string })[] = []
-  const take = (key: string, from: number, to: number) =>
-    [...entriesByDay(state, key).entries()].filter(([d]) => d >= from && d <= to).forEach(([, es]) => es.filter((e) => e.source === 'recurring').forEach((e) => out.push({ ...e, monthKey: key })))
-  take(nowKey, today, today + days)
-  if (today + days > last) take(nextKey, 1, today + days - last)
+
+  while (cursor <= end) {
+    const key = monthKey(cursor)
+    const from = cursor.getFullYear() === start.getFullYear() && cursor.getMonth() === start.getMonth() ? start.getDate() : 1
+    const to = cursor.getFullYear() === end.getFullYear() && cursor.getMonth() === end.getMonth() ? end.getDate() : daysInMonth(key)
+    ;[...entriesByDay(state, key).entries()]
+      .filter(([day]) => day >= from && day <= to)
+      .forEach(([, entries]) => entries
+        .filter((entry) => entry.source === 'recurring')
+        .forEach((entry) => out.push({ ...entry, monthKey: key })))
+    cursor.setMonth(cursor.getMonth() + 1)
+  }
+
   return out.sort((a, b) => (a.monthKey + String(a.day).padStart(2, '0')).localeCompare(b.monthKey + String(b.day).padStart(2, '0')))
 }
 
