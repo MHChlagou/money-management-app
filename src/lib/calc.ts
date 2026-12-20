@@ -1,6 +1,6 @@
 import type { AppState, Category, MonthRecord, OneOffExpense, RecurringItem, RecurringKind, SavingsPot } from './types'
 import { emptyMonth } from './types'
-import { daysInMonth, lastMonths, monthKey, monthsBetween, monthsOfYear, splitKey } from './months'
+import { daysInMonth, lastMonths, monthKey, monthsBetween, monthsOfYear, shiftMonthKey, splitKey } from './months'
 import { categoryName, t } from './i18n'
 import { parseAmount } from './format'
 import { addMoney, subtractMoney, sumMoney, roundMoney } from './money.js'
@@ -144,6 +144,23 @@ export const budgetStatus = (state: AppState, key: string): CategoryTotal[] => {
     .filter((c) => c.budget && c.budget > 0)
     .map((c) => { const budget = budgetAllowance(state, c, key); return { category: c, amount: spent.get(c.id) ?? 0, share: budget > 0 ? (spent.get(c.id) ?? 0) / budget : 0, budget } })
     .sort((a, b) => b.share - a.share)
+}
+
+/** Emergency savings coverage based on marked emergency pots and essential-category spending in completed prior months. */
+export const emergencyFundCoverage = (state: AppState, endMonth: string, lookbackMonths = 3) => {
+  const lookback = Number.isFinite(lookbackMonths) ? Math.max(1, Math.min(24, Math.floor(lookbackMonths))) : 3
+  const balance = sumMoney(state.pots.filter((pot) => pot.isEmergencyFund).map((pot) => potBalance(pot, state.currency)), state.currency)
+  const previousMonths = Array.from({ length: lookback }, (_, index) => shiftMonthKey(endMonth, -(index + 1)))
+  const essentialSpending = previousMonths.map((key) =>
+    sumMoney(byCategory(state, key).filter((entry) => entry.category.essential).map((entry) => entry.amount), state.currency))
+  const totalEssential = sumMoney(essentialSpending, state.currency)
+  const monthlyEssentialSpend = roundMoney(totalEssential / lookback, state.currency)
+  return {
+    balance,
+    monthlyEssentialSpend,
+    coverageMonths: monthlyEssentialSpend > 0 ? Math.round((balance / monthlyEssentialSpend) * 10) / 10 : null,
+    lookbackMonths: lookback,
+  }
 }
 
 export interface TrendPoint { key: string; summary: MonthSummary }
