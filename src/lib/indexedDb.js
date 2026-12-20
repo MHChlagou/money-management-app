@@ -34,6 +34,30 @@ const requestResult = (request) => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'))
 })
 
+const transactionDone = (transaction, label) => new Promise((resolve, reject) => {
+  transaction.oncomplete = resolve
+  transaction.onabort = () => reject(transaction.error ?? new Error(`IndexedDB ${label} aborted`))
+  transaction.onerror = () => reject(transaction.error ?? new Error(`IndexedDB ${label} failed`))
+})
+
+/** Read the verified snapshot without changing the active application state. */
+export const readIndexedDbSnapshot = async (factory = globalThis.indexedDB) => {
+  if (!factory) return null
+  let db
+  try {
+    db = await openDatabase(factory)
+    const tx = db.transaction(STORE_NAME, 'readonly')
+    const done = transactionDone(tx, 'snapshot read')
+    const request = tx.objectStore(STORE_NAME).get(SNAPSHOT_KEY)
+    const [value] = await Promise.all([requestResult(request), done])
+    return isIndexedDbEnvelope(value) ? value : null
+  } catch {
+    return null
+  } finally {
+    db?.close()
+  }
+}
+
 // Attach transaction listeners immediately: a transaction may complete in the same
 // task as its final request, before an await continuation gets a chance to run.
 const transactionDone = (transaction, label) => new Promise((resolve, reject) => {
