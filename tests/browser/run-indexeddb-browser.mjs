@@ -28,6 +28,7 @@ try {
       '--no-sandbox',
       '--disable-gpu',
       '--disable-dev-shm-usage',
+      '--virtual-time-budget=10000',
       '--no-first-run',
       '--no-default-browser-check',
       '--user-data-dir=/tmp/reserve-indexeddb-browser-test',
