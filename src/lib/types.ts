@@ -36,6 +36,8 @@ export interface RecurringItem {
   loanPrincipal?: number
   annualRatePct?: number
   extraPayment?: number
+  /** One-time upfront fees included in the projected total borrowing cost. */
+  loanFee?: number
 }
 
 /** An expense that happens once, in a specific month. */
