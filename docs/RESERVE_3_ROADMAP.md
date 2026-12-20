@@ -68,6 +68,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 - [x] Verify the GitHub Pages production artifact: repository base paths, manifest scope/start URL, icon files, service-worker app shell, and precached JS/CSS bundles.
 - [x] Add representative v1-v3 backup import/migration/export round trips and an end-to-end invalid-ledger recovery rollback test.
 - [x] Verify a production-built GitHub Pages PWA can reload its app shell offline in native Chromium using a Pages-style static host and the real service worker.
+- [x] Verify same-origin cross-tab localStorage events update the active application store in two real Chromium tabs.
 - [ ] Validate browser-specific storage eviction/quota behavior across supported browsers.
 - [x] Add real Chromium IndexedDB and localStorage quota-exhaustion tests using the browser's quota override/native storage limits; verify the app mirror fails gracefully and the previous localStorage snapshot remains intact.
 - [ ] Switch the active adapter only after full migration and rollback tests pass.
