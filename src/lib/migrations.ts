@@ -46,9 +46,11 @@ export const migrate = (input: unknown): AppState => {
     theme: raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system' ? (raw.theme as AppState['theme']) : base.theme,
     categories, recurring, months,
     pots: Array.isArray(raw.pots) ? (raw.pots as AppState['pots']) : [],
+    accounts: Array.isArray(raw.accounts) ? (raw.accounts as AppState['accounts']) : [],
+    ledger: Array.isArray(raw.ledger) ? (raw.ledger as AppState['ledger']) : [],
     language: raw.language === 'fr' || raw.language === 'en' ? raw.language : base.language,
     userName: typeof raw.userName === 'string' && raw.userName.trim() ? raw.userName.trim() : undefined,
     onboarded: typeof raw.onboarded === 'boolean' ? raw.onboarded : version > 0,
-    version: 3,
+    version: 4,
   }
 }
