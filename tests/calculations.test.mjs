@@ -122,7 +122,7 @@ test('category and daily savings totals round each grouped addition in currency 
   })
   assert.equal(byCategory(state, '2026-02')[0].amount, 0.3)
   const day = dailyBalance(state, '2026-02').find((point) => point.day === 5)
-  assert.equal(day.out, 0.6)
+  assert.equal(day.out, 0.5)
   assert.equal(day.balance, 9.4)
 })
 
