@@ -1,4 +1,5 @@
 import type { AppState } from './types'
+import { isValidAmount } from './money.js'
 
 export const BACKUP_FORMAT = 'reserve-backup'
 export const BACKUP_VERSION = 1
@@ -53,7 +54,7 @@ const validateLedgerData = (candidate: Record<string, unknown>) => {
     if (typeof account.id !== 'string' || !account.id || accountIds.has(account.id)) throw new Error('Invalid backup: account ids must be unique')
     if (typeof account.name !== 'string' || !account.name.trim()) throw new Error('Invalid backup: account name is required')
     if (!['bank', 'cash', 'savings', 'credit'].includes(String(account.type))) throw new Error('Invalid backup: invalid account type')
-    if (typeof account.openingBalance !== 'number' || !Number.isFinite(account.openingBalance)) throw new Error('Invalid backup: invalid account opening balance')
+    if (!isValidAmount(account.openingBalance)) throw new Error('Invalid backup: invalid account opening balance')
     if (typeof account.createdAt !== 'string' || !account.createdAt) throw new Error('Invalid backup: account createdAt is required')
     accountIds.add(account.id)
   })
@@ -65,7 +66,7 @@ const validateLedgerData = (candidate: Record<string, unknown>) => {
     if (typeof entry.id !== 'string' || !entry.id || ids.has(entry.id)) throw new Error('Invalid backup: transaction ids must be unique')
     if (typeof entry.accountId !== 'string' || !accountIds.has(entry.accountId)) throw new Error('Invalid backup: transaction references an unknown account')
     if (!isIsoDate(entry.date)) throw new Error('Invalid backup: invalid transaction date')
-    if (typeof entry.amount !== 'number' || !Number.isFinite(entry.amount) || entry.amount === 0) throw new Error('Invalid backup: invalid transaction amount')
+    if (!isValidAmount(entry.amount) || entry.amount === 0) throw new Error('Invalid backup: invalid transaction amount')
     if (!['income', 'expense', 'transfer', 'adjustment'].includes(String(entry.type))) throw new Error('Invalid backup: invalid transaction type')
     if (typeof entry.description !== 'string' || !entry.description.trim()) throw new Error('Invalid backup: transaction description is required')
     if (typeof entry.createdAt !== 'string' || !entry.createdAt) throw new Error('Invalid backup: transaction createdAt is required')
@@ -88,6 +89,41 @@ const validateLedgerData = (candidate: Record<string, unknown>) => {
   }
 }
 
+const assertAmount = (value: unknown, path: string) => {
+  if (!isValidAmount(value)) throw new Error(`Invalid backup: ${path} must be a valid number`)
+}
+
+const assertOptionalAmount = (value: unknown, path: string) => {
+  if (value !== undefined) assertAmount(value, path)
+}
+
+const validatePots = (pots: unknown[]) => pots.forEach((pot, index) => {
+  assertSafeRecord(pot, `pots[${index}]`)
+  if (pot.contributions === undefined) return
+  if (!Array.isArray(pot.contributions)) throw new Error(`Invalid backup: pots[${index}].contributions must be an array`)
+  pot.contributions.forEach((contribution, i) => {
+    const path = `pots[${index}].contributions[${i}]`
+    assertSafeRecord(contribution, path)
+    assertAmount(contribution.amount, `${path}.amount`)
+    if (typeof contribution.date !== 'string') throw new Error(`Invalid backup: ${path}.date must be a date`)
+  })
+})
+
+const validateMonthAmounts = (record: Record<string, unknown>, path: string) => {
+  assertOptionalAmount(record.salary, `${path}.salary`)
+  assertOptionalAmount(record.extraIncome, `${path}.extraIncome`)
+  ;((record.oneOffs ?? []) as unknown[]).forEach((expense, index) => {
+    assertSafeRecord(expense, `${path}.oneOffs[${index}]`)
+    assertAmount(expense.amount, `${path}.oneOffs[${index}].amount`)
+  })
+  if (record.overrides === undefined) return
+  assertSafeRecord(record.overrides, `${path}.overrides`)
+  for (const [id, override] of Object.entries(record.overrides)) {
+    assertSafeRecord(override, `${path}.overrides.${id}`)
+    assertOptionalAmount(override.amount, `${path}.overrides.${id}.amount`)
+  }
+}
+
 export const parseBackup = (input: unknown): unknown => {
   assertSafeRecord(input, 'root')
   const candidate = input.format === BACKUP_FORMAT
@@ -102,6 +138,12 @@ export const parseBackup = (input: unknown): unknown => {
   if (!isRecord(candidate.months)) throw new Error('Invalid backup: months must be an object')
   if (candidate.categories !== undefined && !Array.isArray(candidate.categories)) throw new Error('Invalid backup: categories must be an array')
   if (candidate.pots !== undefined && !Array.isArray(candidate.pots)) throw new Error('Invalid backup: pots must be an array')
+  assertOptionalAmount(candidate.defaultSalary, 'defaultSalary')
+  candidate.recurring.forEach((item, index) => {
+    assertSafeRecord(item, `recurring[${index}]`)
+    assertAmount(item.amount, `recurring[${index}].amount`)
+  })
+  validatePots((candidate.pots ?? []) as unknown[])
   validateLedgerData(candidate)
 
   for (const [month, record] of Object.entries(candidate.months)) {
@@ -109,6 +151,7 @@ export const parseBackup = (input: unknown): unknown => {
     if (!monthMatch || Number(monthMatch[2]) < 1 || Number(monthMatch[2]) > 12) throw new Error(`Invalid backup: invalid month key ${month}`)
     assertSafeRecord(record, `months.${month}`)
     if (record.oneOffs !== undefined && !Array.isArray(record.oneOffs)) throw new Error(`Invalid backup: months.${month}.oneOffs must be an array`)
+    validateMonthAmounts(record, `months.${month}`)
   }
   return candidate
 }

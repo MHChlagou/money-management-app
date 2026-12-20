@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { emptyMonth, emptyState, type AppState, type MonthRecord, type OneOffExpense } from './types'
 import { migrate } from './migrations'
 import { parseBackup } from './backup'
-import { loadLocalState } from './storageBootstrap'
-import { mirrorStateToIndexedDB } from './indexedDb.js'
+import { hasRecoverableData, loadLocalState } from './storageBootstrap'
+import { mirrorStateToIndexedDB, readIndexedDbSnapshot } from './indexedDb.js'
 import { saveLocalState, requestPersistentStorage as requestPersistentStorageFromBrowser } from './storageCapabilities'
 export { migrate } from './migrations'
 
@@ -14,7 +14,7 @@ export { migrate } from './migrations'
  */
 const STORAGE_KEY = 'monthly-money:v1'
 
-export type StorageStatus = 'saved' | 'error' | 'recovery'
+export type StorageStatus = 'saved' | 'error' | 'recovery' | 'checking'
 let storageStatus: StorageStatus = 'saved'
 const storageStatusListeners = new Set<() => void>()
 const setStorageStatus = (next: StorageStatus) => {
@@ -24,13 +24,18 @@ const setStorageStatus = (next: StorageStatus) => {
 }
 
 
-const loaded = loadLocalState(() => localStorage, STORAGE_KEY, migrate, emptyState, (next) => {
-  // Treat structurally invalid persisted data as a recovery case, never as a snapshot source.
+// Treat structurally invalid persisted data as a recovery case, never as a snapshot source.
+const validate = (next: AppState) => {
   parseBackup(next)
   return next
-})
+}
+const loaded = loadLocalState(() => localStorage, STORAGE_KEY, migrate, emptyState, validate)
 let recoveryPending = loaded.source === 'invalid'
 if (recoveryPending) storageStatus = 'recovery'
+// Empty localStorage is either a first launch or lost data. Hold writes until the IndexedDB copy tells which.
+let checkingSnapshot = loaded.source === 'empty'
+let changedWhileChecking = false
+if (checkingSnapshot) storageStatus = 'checking'
 let state: AppState = loaded.state
 let indexedDbQueue: Promise<unknown> = Promise.resolve()
 const mirrorToIndexedDb = (snapshot: AppState) => {
@@ -44,6 +49,10 @@ if (loaded.shouldMirror) mirrorToIndexedDb(state)
 const listeners = new Set<() => void>()
 
 const persist = () => {
+  if (checkingSnapshot) {
+    changedWhileChecking = true
+    return
+  }
   if (recoveryPending) {
     // Keep the older IndexedDB snapshot intact until the user explicitly restores,
     // imports, or resets the dataset through replaceState().
@@ -59,6 +68,25 @@ const persist = () => {
   mirrorToIndexedDb(state)
 }
 
+const SNAPSHOT_CHECK_TIMEOUT_MS = 3000
+
+const checkForLostData = async () => {
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), SNAPSHOT_CHECK_TIMEOUT_MS))
+  const snapshot = await Promise.race([readIndexedDbSnapshot(), timeout])
+  // The user, or another tab, may already have settled the question by replacing the data.
+  if (!checkingSnapshot) return
+  checkingSnapshot = false
+  if (snapshot && hasRecoverableData(snapshot.state)) {
+    recoveryPending = true
+    setStorageStatus('recovery')
+  } else if (changedWhileChecking) {
+    persist()
+  } else {
+    setStorageStatus('saved')
+  }
+}
+if (checkingSnapshot) void checkForLostData()
+
 export const getState = () => state
 
 export const setState = (updater: (prev: AppState) => AppState) => {
@@ -69,6 +97,7 @@ export const setState = (updater: (prev: AppState) => AppState) => {
 
 export const replaceState = (next: AppState) => {
   recoveryPending = false
+  checkingSnapshot = false
   setState(() => next)
 }
 
@@ -109,7 +138,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== STORAGE_KEY || event.newValue === null) return
     try {
-      state = migrate(JSON.parse(event.newValue))
+      state = validate(migrate(JSON.parse(event.newValue)))
+      // localStorage holds good data again, so this tab can resume saving.
+      recoveryPending = false
+      checkingSnapshot = false
       setStorageStatus('saved')
       mirrorToIndexedDb(state)
       listeners.forEach((listener) => listener())

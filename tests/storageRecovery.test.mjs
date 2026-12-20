@@ -7,9 +7,10 @@ const compile = (source) => ts.transpile(source, { module: ts.ModuleKind.ESNext,
 const load = async (path) => readFile(new URL(path, import.meta.url), 'utf8')
 const typesSource = await load('../src/lib/types.ts')
 const typesUrl = `data:text/javascript;base64,${Buffer.from(compile(typesSource)).toString('base64')}`
-const backupSource = await load('../src/lib/backup.ts')
+const moneyUrl = new URL('../src/lib/money.js', import.meta.url).href
+const backupSource = (await load('../src/lib/backup.ts')).replace("from './money.js'", `from '${moneyUrl}'`)
 const backupUrl = `data:text/javascript;base64,${Buffer.from(compile(backupSource)).toString('base64')}`
-const migrationsSource = (await load('../src/lib/migrations.ts')).replace("from './types'", `from '${typesUrl}'`)
+const migrationsSource = (await load('../src/lib/migrations.ts')).replace("from './types'", `from '${typesUrl}'`).replace("from './money.js'", `from '${moneyUrl}'`)
 const migrationsUrl = `data:text/javascript;base64,${Buffer.from(compile(migrationsSource)).toString('base64')}`
 const recoverySource = (await load('../src/lib/storageRecovery.ts'))
   .replace("from './backup'", `from '${backupUrl}'`)

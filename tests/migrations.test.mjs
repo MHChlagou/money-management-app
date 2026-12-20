@@ -7,7 +7,8 @@ const typesSource = await readFile(new URL('../src/lib/types.ts', import.meta.ur
 const migrationsSource = await readFile(new URL('../src/lib/migrations.ts', import.meta.url), 'utf8')
 const compile = (source) => ts.transpile(source, { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 })
 const typesUrl = `data:text/javascript;base64,${Buffer.from(compile(typesSource)).toString('base64')}`
-const migrationsJavascript = compile(migrationsSource).replace("from './types'", `from '${typesUrl}'`)
+const moneyUrl = new URL('../src/lib/money.js', import.meta.url).href
+const migrationsJavascript = compile(migrationsSource).replace("from './money.js'", `from '${moneyUrl}'`).replace("from './types'", `from '${typesUrl}'`)
 const migrationsUrl = `data:text/javascript;base64,${Buffer.from(migrationsJavascript).toString('base64')}`
 const { migrate } = await import(migrationsUrl)
 
@@ -108,4 +109,19 @@ test('migrating an already migrated v4 state is idempotent', () => {
   const once = migrate(original)
   const twice = migrate(once)
   assert.deepEqual(twice, once)
+})
+
+test('repairs unreadable stored amounts instead of passing them to the calculations', () => {
+  const state = migrate({
+    version: 3, defaultSalary: 1e20,
+    recurring: [{ id: 'r', name: 'Rent', amount: null, categoryId: 'housing' }],
+    months: { '2026-11': { salary: 1000, overrides: { r: { amount: null, skipped: false } }, oneOffs: [{ id: 'e', name: 'Shop', amount: '12', categoryId: 'other' }] } },
+    pots: [{ id: 'p', name: 'Pot' }],
+  })
+  assert.equal(state.defaultSalary, 0)
+  assert.equal(state.recurring[0].amount, 0)
+  assert.equal(state.recurring[0].startMonth, '2026-11')
+  assert.equal(state.months['2026-11'].overrides.r.amount, undefined)
+  assert.deepEqual([state.months['2026-11'].oneOffs[0].amount, state.months['2026-11'].oneOffs[0].date], [0, '2026-11-01'])
+  assert.deepEqual(state.pots[0].contributions, [])
 })

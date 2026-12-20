@@ -5,7 +5,9 @@ import ts from 'typescript'
 
 // Compile the type-only TypeScript backup module in memory so tests exercise the real implementation.
 const source = await readFile(new URL('../src/lib/backup.ts', import.meta.url), 'utf8')
+const moneyUrl = new URL('../src/lib/money.js', import.meta.url).href
 const javascript = ts.transpile(source, { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 })
+  .replace("from './money.js'", `from '${moneyUrl}'`)
 const encoded = Buffer.from(javascript).toString('base64')
 const { createBackup, parseBackup, parseBackupText, BACKUP_VERSION } = await import(`data:text/javascript;base64,${encoded}`)
 
@@ -70,4 +72,15 @@ test('rejects malformed account and ledger records in backups', () => {
   assert.throws(() => parseBackup({ ...validState, accounts: [{ ...account, type: 'unknown' }] }), /invalid account type/)
   assert.throws(() => parseBackup({ ...validState, accounts: [account, account] }), /account ids must be unique/)
   assert.throws(() => parseBackup({ ...validState, accounts: [account], ledger: [{ id: 'bad', accountId: 'bank', date: '2026-02-30', amount: -1, type: 'expense', description: 'bad', createdAt: 'now' }] }), /invalid transaction date/)
+})
+
+test('rejects unreadable amounts and names the record', () => {
+  const item = { id: 'r', name: 'Rent', categoryId: 'home' }
+  for (const amount of [null, '900', undefined, 1e20]) {
+    assert.throws(() => parseBackup({ ...validState, recurring: [{ ...item, amount }] }), /recurring\[0\]\.amount/)
+  }
+  const month = (record) => ({ ...validState, months: { '2026-12': record } })
+  assert.throws(() => parseBackup(month({ oneOffs: [{ ...item, amount: null }] })), /oneOffs\[0\]\.amount/)
+  assert.throws(() => parseBackup(month({ overrides: { r: { amount: null } } })), /overrides\.r\.amount/)
+  assert.throws(() => parseBackup({ ...validState, pots: [{ id: 'p', contributions: [{ id: 'c', date: '2026-12-01', amount: null }] }] }), /contributions\[0\]\.amount/)
 })

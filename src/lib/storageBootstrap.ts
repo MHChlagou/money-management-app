@@ -6,6 +6,11 @@ export type LocalStateLoad = {
   source: 'stored' | 'empty' | 'invalid'
 }
 
+/** True when a snapshot holds something the user entered, so it is worth offering for recovery. */
+export const hasRecoverableData = (state: AppState): boolean =>
+  state.defaultSalary > 0 || state.recurring.length > 0 || Object.keys(state.months).length > 0 ||
+  [state.pots, state.accounts, state.ledger].some((list) => (list?.length ?? 0) > 0)
+
 /**
  * Load localStorage safely and indicate whether its contents are trustworthy enough
  * to seed the IndexedDB shadow copy. Empty, unreadable, or invalid storage must never
