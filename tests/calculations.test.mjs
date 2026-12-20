@@ -21,7 +21,7 @@ calcSource = calcSource
   .replace("from './i18n'", `from '${i18nUrl}'`)
   .replace("from './format'", `from '${formatUrl}'`)
   .replace("from './money.js'", `from '${moneyUrl}'`)
-const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance, allTransactions, budgetAllowance, budgetStatus, emergencyFundCoverage, annualBudgetStatus } = await import(dataUrl(calcSource))
+const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance, allTransactions, budgetAllowance, budgetStatus, emergencyFundCoverage, annualBudgetStatus, monthlyEquivalent, forecast, spendingPace } = await import(dataUrl(calcSource))
 
 const baseState = (overrides = {}) => ({
   version: 3, currency: 'EUR', savingsGoalPct: 20, defaultSalary: 3000, theme: 'dark', language: 'en',
@@ -255,4 +255,47 @@ test('annual budget projection keeps rollover from double-counting annual alloca
   assert.equal(result.annualBudget, 1200)
   assert.equal(result.spentToDate, 50)
   assert.equal(result.projectedAnnualSpend, 50)
+})
+
+test('monthly-equivalent recurring costs respect zero- and three-decimal currencies', () => {
+  const item = recurring({ amount: 100, intervalMonths: 3 })
+  assert.equal(monthlyEquivalent(item, 'EUR'), 33.33)
+  assert.equal(monthlyEquivalent(item, 'JPY'), 33)
+  assert.equal(monthlyEquivalent(item, 'KWD'), 33.333)
+})
+
+test('credit progress rounds remaining installments using the selected currency precision', () => {
+  const item = recurring({ amount: 10.5555, intervalMonths: 1, startMonth: '2026-01', endMonth: '2026-03' })
+  assert.equal(creditProgress(item, '2026-01', 'EUR').remaining, 21.12)
+  assert.equal(creditProgress(item, '2026-01', 'JPY').remaining, 21)
+  assert.equal(creditProgress(item, '2026-01', 'KWD').remaining, 21.111)
+})
+
+test('forecast identifies non-monthly charges and recurring items ending in the projected month', () => {
+  const state = baseState({ recurring: [
+    recurring({ id: 'annual', name: 'Annual cover', amount: 120, intervalMonths: 12, startMonth: '2025-01', endMonth: '2026-01' }),
+    recurring({ id: 'quarterly', name: 'Quarterly service', amount: 30, intervalMonths: 3, startMonth: '2025-10' }),
+  ] })
+  const result = forecast(state, '2025-12', 2)
+  assert.deepEqual(result.map((month) => month.key), ['2026-01', '2026-02'])
+  assert.deepEqual(result[0].ending.map((item) => item.id), ['annual'])
+  assert.deepEqual(result[0].lumps.map((line) => line.id), ['annual', 'quarterly'])
+  assert.deepEqual(result[1].lumps, [])
+})
+
+test('spending pace is deterministic across month boundaries and never returns negative daily allowance', () => {
+  const state = baseState({
+    defaultSalary: 100,
+    recurring: [recurring({ amount: 150 })],
+    months: { '2026-02': { salary: 100, extraIncome: 0, overrides: {}, oneOffs: [] } },
+  })
+  const pace = spendingPace(state, '2026-02', new Date(2026, 1, 28, 12))
+  assert.equal(pace.daysLeft, 1)
+  assert.equal(pace.perDay, 0)
+  assert.equal(pace.isCurrent, true)
+  assert.equal(pace.ahead, null)
+  const future = spendingPace(state, '2026-03', new Date(2026, 1, 28, 12))
+  assert.equal(future.daysLeft, 31)
+  assert.equal(future.isCurrent, false)
+  assert.equal(future.ahead, null)
 })
