@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, Download, FileSpreadsheet, Plus, Trash2, Upload } from 'lucide-react'
 import { AmountInput, Button, Card, CategoryDot, cx, Field, IconButton, Input, Modal, PageHeader, SectionTitle, Segmented, Select } from '../components/ui'
 import { getState, migrate, replaceState, setState, useAppState } from '../lib/store'
-import { createBackup, parseBackup, parseBackupText } from '../lib/backup'
+import { createBackup, parseBackupText } from '../lib/backup'
+import { prepareRecoveryState } from '../lib/storageRecovery'
 import { readIndexedDbSnapshot } from '../lib/indexedDb.js'
 import { allTransactions } from '../lib/calc'
 import { CATEGORY_COLORS, emptyState, type Category, type Language, type Theme } from '../lib/types'
@@ -67,7 +68,7 @@ export function SettingsPage() {
       }
       setIndexedSnapshot({ savedAt: snapshot.savedAt })
       if (!(await askConfirm(t('set.indexedRestoreConfirm', { date: new Date(snapshot.savedAt).toLocaleString() }), { confirmLabel: t('confirm.replace'), danger: true }))) return
-      replaceState({ ...migrate(parseBackup(snapshot.state)), onboarded: true })
+      replaceState(prepareRecoveryState(snapshot.state))
       setMsg(t('set.restored'))
     } catch (e) {
       setMsg(t('set.importFailed', { error: (e as Error).message }))
