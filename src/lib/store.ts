@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { emptyMonth, emptyState, type AppState, type MonthRecord, type OneOffExpense } from './types'
 import { migrate } from './migrations'
+import { loadLocalState } from './storageBootstrap'
 import { mirrorStateToIndexedDB } from './indexedDb.js'
 export { migrate } from './migrations'
 
@@ -21,17 +22,8 @@ const setStorageStatus = (next: StorageStatus) => {
 }
 
 
-const load = (): AppState => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return emptyState()
-    return migrate(JSON.parse(raw))
-  } catch {
-    return emptyState()
-  }
-}
-
-let state: AppState = load()
+const loaded = loadLocalState(() => localStorage, STORAGE_KEY, migrate, emptyState)
+let state: AppState = loaded.state
 let indexedDbQueue: Promise<unknown> = Promise.resolve()
 const mirrorToIndexedDb = (snapshot: AppState) => {
   // Preserve write order so a slow earlier snapshot cannot overwrite a newer one.
@@ -39,7 +31,7 @@ const mirrorToIndexedDb = (snapshot: AppState) => {
     .then(() => mirrorStateToIndexedDB(snapshot))
     .catch(() => false)
 }
-mirrorToIndexedDb(state)
+if (loaded.shouldMirror) mirrorToIndexedDb(state)
 
 const listeners = new Set<() => void>()
 
