@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, Download, FileSpreadsheet, Plus, Trash2, Upload } from 'lucide-react'
 import { AmountInput, Button, Card, CategoryDot, cx, Field, IconButton, Input, Modal, PageHeader, SectionTitle, Segmented, Select } from '../components/ui'
 import { getState, migrate, replaceState, setState, useAppState } from '../lib/store'
-import { createBackup, parseBackupText } from '../lib/backup'
+import { createBackup, parseBackup, parseBackupText } from '../lib/backup'
+import { readIndexedDbSnapshot } from '../lib/indexedDb.js'
 import { allTransactions } from '../lib/calc'
 import { CATEGORY_COLORS, emptyState, type Category, type Language, type Theme } from '../lib/types'
 import { formatMoneyFit, parseAmount } from '../lib/format'
@@ -30,6 +31,15 @@ export function SettingsPage() {
   const t = useT()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [indexedSnapshot, setIndexedSnapshot] = useState<{ savedAt: string } | null>(null)
+  const [snapshotLoading, setSnapshotLoading] = useState(false)
+  useEffect(() => {
+    let active = true
+    readIndexedDbSnapshot().then((snapshot) => {
+      if (active) setIndexedSnapshot(snapshot ? { savedAt: snapshot.savedAt } : null)
+    })
+    return () => { active = false }
+  }, [])
   const [editingCat, setEditingCat] = useState<Category | 'new' | null>(null)
   const [salaryDraft, setSalaryDraft] = useState(state.defaultSalary ? String(state.defaultSalary) : '')
   const [nameDraft, setNameDraft] = useState(state.userName ?? '')
@@ -46,6 +56,25 @@ export function SettingsPage() {
     URL.revokeObjectURL(url)
   }
   const exportJson = () => download(JSON.stringify(createBackup(getState(), '2.0.0'), null, 2), 'application/json', 'json')
+  const restoreIndexedDb = async () => {
+    setSnapshotLoading(true)
+    try {
+      const snapshot = await readIndexedDbSnapshot()
+      if (!snapshot) {
+        setIndexedSnapshot(null)
+        setMsg(t('set.indexedUnavailable'))
+        return
+      }
+      if (!(await askConfirm(t('set.indexedRestoreConfirm', { date: new Date(snapshot.savedAt).toLocaleString() }), { confirmLabel: t('confirm.replace'), danger: true }))) return
+      replaceState({ ...migrate(parseBackup(snapshot.state)), onboarded: true })
+      setMsg(t('set.restored'))
+    } catch (e) {
+      setMsg(t('set.importFailed', { error: (e as Error).message }))
+    } finally {
+      setSnapshotLoading(false)
+    }
+  }
+
   const exportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
     const rows = allTransactions(getState())
@@ -184,9 +213,13 @@ export function SettingsPage() {
           <Button className="w-full sm:w-auto" onClick={exportJson}><Download size={16} /> {t('set.export')}</Button>
           <Button className="w-full sm:w-auto" variant="secondary" onClick={() => fileRef.current?.click()}><Upload size={16} /> {t('set.import')}</Button>
           <Button className="w-full sm:w-auto" variant="secondary" onClick={exportCsv}><FileSpreadsheet size={16} /> {t('set.csv')}</Button>
+          <Button className="w-full sm:w-auto" variant="secondary" onClick={restoreIndexedDb} disabled={!indexedSnapshot || snapshotLoading}>
+            {snapshotLoading ? t('set.indexedChecking') : t('set.indexedRestore')}
+          </Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = '' }} />
         </div>
-        {msg && <p className="mt-3 text-sm text-tide-700 dark:text-tide-300">{msg}</p>}
+        <p className="mt-3 text-xs text-muted">{indexedSnapshot ? t('set.indexedAvailable', { date: new Date(indexedSnapshot.savedAt).toLocaleString() }) : t('set.indexedUnavailable')}</p>
+        {msg && <p className="mt-2 text-sm text-tide-700 dark:text-tide-300">{msg}</p>}
       </Card>
 
       <Card>
