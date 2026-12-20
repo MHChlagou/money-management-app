@@ -3,6 +3,7 @@ import { emptyMonth } from './types'
 import { daysInMonth, lastMonths, monthKey, monthsBetween, monthsOfYear, splitKey } from './months'
 import { categoryName, t } from './i18n'
 import { parseAmount } from './format'
+import { addMoney, subtractMoney, sumMoney, roundMoney } from './money.js'
 
 export interface ResolvedLine {
   id: string
@@ -72,20 +73,20 @@ export const resolveLines = (state: AppState, key: string): ResolvedLine[] => {
     .sort((a, b) => b.amount - a.amount)
 }
 
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+const sum = (xs: number[], currency = 'EUR') => sumMoney(xs, currency)
 
 export const summarize = (state: AppState, key: string): MonthSummary => {
   const month = getMonth(state, key)
   const salary = monthSalary(state, key)
-  const income = salary + month.extraIncome
-  const fixed = sum(resolveLines(state, key).filter((l) => !l.skipped).map((l) => l.amount))
-  const variable = sum(month.oneOffs.map((e) => e.amount))
-  const expenses = fixed + variable
+  const income = addMoney(salary, month.extraIncome, state.currency)
+  const fixed = sum(resolveLines(state, key).filter((l) => !l.skipped).map((l) => l.amount), state.currency)
+  const variable = sum(month.oneOffs.map((e) => e.amount), state.currency)
+  const expenses = addMoney(fixed, variable, state.currency)
   const setAside = monthSetAside(state, key)
-  const kept = income - expenses
+  const kept = subtractMoney(income, expenses, state.currency)
   return {
     income, salary, fixed, variable, expenses, setAside, kept,
-    remaining: kept - setAside,
+    remaining: subtractMoney(kept, setAside, state.currency),
     savingsRate: income > 0 ? kept / income : 0,
     usesDefaultSalary: state.months[key]?.salary === undefined,
   }
@@ -93,13 +94,13 @@ export const summarize = (state: AppState, key: string): MonthSummary => {
 
 /** Net contributions to all pots in a month. */
 export const monthSetAside = (state: AppState, key: string) =>
-  sum(state.pots.flatMap((p) => p.contributions.filter((c) => c.date.startsWith(key)).map((c) => c.amount)))
+  sum(state.pots.flatMap((p) => p.contributions.filter((c) => c.date.startsWith(key)).map((c) => c.amount)), state.currency)
 
-export const potBalance = (pot: SavingsPot) => sum(pot.contributions.map((c) => c.amount))
+export const potBalance = (pot: SavingsPot, currency = 'EUR') => sum(pot.contributions.map((c) => c.amount), currency)
 
-export const potMonthTotal = (pot: SavingsPot, key: string) => sum(pot.contributions.filter((c) => c.date.startsWith(key)).map((c) => c.amount))
+export const potMonthTotal = (pot: SavingsPot, key: string, currency = 'EUR') => sum(pot.contributions.filter((c) => c.date.startsWith(key)).map((c) => c.amount), currency)
 
-export const totalSaved = (state: AppState) => sum(state.pots.map(potBalance))
+export const totalSaved = (state: AppState) => sum(state.pots.map((pot) => potBalance(pot, state.currency)), state.currency)
 
 export interface CategoryTotal { category: Category; amount: number; share: number; budget?: number }
 
@@ -113,7 +114,7 @@ export const byCategory = (state: AppState, key: string): CategoryTotal[] => {
   const add = (id: string, amt: number) => totals.set(id, (totals.get(id) ?? 0) + amt)
   resolveLines(state, key).filter((l) => !l.skipped).forEach((l) => add(l.categoryId, l.amount))
   getMonth(state, key).oneOffs.forEach((e) => add(e.categoryId, e.amount))
-  const total = sum([...totals.values()])
+  const total = sum([...totals.values()], state.currency)
   return [...totals.entries()]
     .map(([id, amount]) => {
       const category = categoryById(state, id)
@@ -141,7 +142,7 @@ export const yearTrend = (state: AppState, key: string): TrendPoint[] =>
 
 export const byKind = (lines: ResolvedLine[]) => {
   const out: Record<RecurringKind, number> = { subscription: 0, credit: 0, bill: 0, other: 0 }
-  lines.filter((l) => !l.skipped).forEach((l) => { out[l.kind] += l.amount })
+  lines.filter((l) => !l.skipped).forEach((l) => { out[l.kind] = addMoney(out[l.kind], l.amount) })
   return out
 }
 
@@ -208,7 +209,7 @@ export const spendingPace = (state: AppState, key: string, now = new Date()): Sp
   const flexible = s.income - s.fixed - s.setAside
   if (!isCurrent || flexible <= 0) return { daysLeft, perDay, isCurrent, ahead: null }
   const today = now.getDate()
-  const spentSoFar = sum(getMonth(state, key).oneOffs.filter((e) => Number(e.date.slice(8, 10)) <= today).map((e) => e.amount))
+  const spentSoFar = sum(getMonth(state, key).oneOffs.filter((e) => Number(e.date.slice(8, 10)) <= today).map((e) => e.amount), state.currency)
   return { daysLeft, perDay, isCurrent, ahead: flexible * (today / days) - spentSoFar }
 }
 
@@ -228,8 +229,8 @@ export const dailyBalance = (state: AppState, key: string): BalancePoint[] => {
   let balance = income
   for (let d = 1; d <= daysInMonth(key); d++) {
     const entries = byDay.get(d) ?? []
-    const out = sum(entries.map((e) => e.amount)) + (potsByDay.get(d) ?? 0)
-    balance -= out
+    const out = addMoney(sum(entries.map((e) => e.amount), state.currency), potsByDay.get(d) ?? 0, state.currency)
+    balance = subtractMoney(balance, out, state.currency)
     points.push({ day: d, balance, out, entries })
   }
   return points
@@ -299,7 +300,7 @@ export const creditProgress = (item: RecurringItem, nowKey: string) => {
   // Counts every charge month up to and including the current one, since this month's payment is already in the budget.
   const done = nowKey < item.startMonth ? 0 : Math.min(total, Math.floor(monthsBetween(item.startMonth, nowKey) / interval) + 1)
   const left = Math.max(0, total - done)
-  return { total, done, left, remaining: left * item.amount, ratio: total > 0 ? done / total : 0 }
+  return { total, done, left, remaining: roundMoney(left * item.amount), ratio: total > 0 ? done / total : 0 }
 }
 
 /** Next month key on or after `fromKey` in which the item is charged, or null if it has ended. */
@@ -325,7 +326,7 @@ export const categoryDeltas = (state: AppState, key: string) => {
   const prev = new Map(byCategory(state, shiftMonthKey(key, -1)).map((c) => [c.category.id, c.amount]))
   return byCategory(state, key).map((c) => {
     const before = prev.get(c.category.id) ?? 0
-    return { ...c, before, delta: c.amount - before, deltaRatio: before > 0 ? (c.amount - before) / before : null }
+    return { ...c, before, delta: subtractMoney(c.amount, before, state.currency), deltaRatio: before > 0 ? subtractMoney(c.amount, before, state.currency) / before : null }
   })
 }
 
