@@ -11,7 +11,8 @@ Reserve remains a static PWA hosted on GitHub Pages. The core product must not r
 - Pure, independently tested v1-v3 state migrations, including free-text categories and the v1/v2 salary-zero distinction.
 - Migration regression coverage verifies input immutability and idempotent re-migration of v4 state.
 - Import size limit (10 MiB), structural validation, month-key validation, and unsafe-property rejection.
-- CI workflow for pull requests and pushes to main: lint, tests, and production build.
+- CI workflow for pull requests and pushes to main: dependency audit (moderate+ threshold), lint, tests, production build, and native Chromium IndexedDB integration.
+- Dependency security refresh removed all 11 npm audit findings without force-upgrading major versions; the current audit reports zero vulnerabilities.
 - GitHub Pages deployment remains unchanged and static.
 
 ## IndexedDB shadow-copy milestone (in progress)
