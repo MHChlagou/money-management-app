@@ -1,0 +1,50 @@
+# Reserve 3.0 implementation plan
+
+## Deployment constraints
+Reserve remains a static PWA hosted on GitHub Pages. The core product must not require a backend, hosted database, login, paid service, or network connection. GitHub Actions remains the build and deployment mechanism.
+
+## Delivered in the foundation branch
+- Currency-aware integer minor-unit arithmetic helpers (src/lib/money.js) with TypeScript declarations.
+- Automated Node.js tests for monetary conversion, arithmetic, zero-decimal currencies, and invalid values.
+- Versioned backup envelope for new exports.
+- Backward-compatible import of existing raw v1-v3 JSON backups.
+- Import size limit (10 MiB), structural validation, month-key validation, and unsafe-property rejection.
+- CI workflow for pull requests and pushes to main: lint, tests, and production build.
+- GitHub Pages deployment remains unchanged and static.
+
+## Deliberately not migrated yet
+The persisted AppState still stores major-unit decimal numbers in localStorage. The new money helpers establish a safe arithmetic boundary, but changing every stored amount to integer minor units requires a versioned data migration and careful treatment of currencies with zero or three fractional digits. That migration must not be enabled until representative v1-v3 backups have round-trip tests.
+
+The current localStorage store also remains the active persistence layer. IndexedDB migration is a separate, asynchronous migration project and should use dual-read/verified-copy/rollback behavior before localStorage is retired.
+
+## Next implementation milestones
+### 3.0.1 — Financial correctness
+- Adopt currency-aware minor units in domain calculations and input/output boundaries.
+- Add migration fixtures for existing backup versions.
+- Test recurring schedules, date boundaries, transfers, savings contributions, and loan schedules.
+- Inject a clock into date-dependent calculation functions.
+
+### 3.1 — Ledger and accounts
+- Introduce immutable transaction records and account balances.
+- Represent internal transfers as paired ledger entries, never income or expenses.
+- Preserve existing monthly recurring budgets as a planning layer.
+- Add reconciliation and duplicate detection for imported statements.
+
+### 3.2 — IndexedDB
+- Implement IndexedDB repository behind the current store interface.
+- Copy and verify localStorage data before switching the active adapter.
+- Keep export/import available as the recovery path.
+- Do not add a server dependency.
+
+### 3.3 — Planning and analytics
+- Add annual budgets, rollover rules, net worth, emergency-fund coverage, and scenario projections.
+- Model loans with principal, interest rate, payment schedule, fees, and early repayment.
+- Keep calculations deterministic and explainable.
+
+### 3.4 — Optional integrations
+- AI and bank connectivity must be opt-in and must never expose provider secrets in the static frontend.
+- Core finance workflows remain usable offline without these integrations.
+- Any synchronization service is optional and separately deployable.
+
+## Validation
+Every pull request must pass lint, Node tests, and the production TypeScript/Vite build. Browser E2E and accessibility checks should be added before broad user-facing releases.
