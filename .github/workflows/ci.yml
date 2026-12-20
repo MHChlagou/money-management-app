@@ -31,7 +31,7 @@ jobs:
       - name: Build for GitHub Pages
         run: BASE_PATH="/money-management-app/" npm run build
       - name: Verify Pages PWA artifact
-        run: node tests/pwa-build.test.mjs
+        run: node tests/pwa-build-check.mjs
 
   browser-integration:
     runs-on: ubuntu-latest
