@@ -65,6 +65,7 @@ export function SettingsPage() {
         setMsg(t('set.indexedUnavailable'))
         return
       }
+      setIndexedSnapshot({ savedAt: snapshot.savedAt })
       if (!(await askConfirm(t('set.indexedRestoreConfirm', { date: new Date(snapshot.savedAt).toLocaleString() }), { confirmLabel: t('confirm.replace'), danger: true }))) return
       replaceState({ ...migrate(parseBackup(snapshot.state)), onboarded: true })
       setMsg(t('set.restored'))
