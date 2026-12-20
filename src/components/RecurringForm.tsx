@@ -23,6 +23,7 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
   const [loanPrincipal, setLoanPrincipal] = useState(initial?.loanPrincipal ? String(initial.loanPrincipal) : '')
   const [annualRatePct, setAnnualRatePct] = useState(initial?.annualRatePct !== undefined ? String(initial.annualRatePct) : '')
   const [extraPayment, setExtraPayment] = useState(initial?.extraPayment ? String(initial.extraPayment) : '')
+  const [loanFee, setLoanFee] = useState(initial?.loanFee ? String(initial.loanFee) : '')
   const [kind, setKind] = useState<RecurringKind>(initial?.kind ?? 'subscription')
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? 'other')
   const [interval, setInterval] = useState(initial?.intervalMonths ?? 1)
@@ -34,7 +35,7 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
 
   const dayNum = day ? Number(day) : undefined
   const isMonthKey = (k: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k)
-  const hasLoanDetails = kind !== 'credit' || !loanPrincipal || (parseAmount(loanPrincipal) > 0 && annualRatePct.trim() !== '' && Number.isFinite(Number(annualRatePct)) && Number(annualRatePct) >= 0 && parseAmount(extraPayment) >= 0)
+  const hasLoanDetails = kind !== 'credit' || !loanPrincipal || (parseAmount(loanPrincipal) > 0 && annualRatePct.trim() !== '' && Number.isFinite(Number(annualRatePct)) && Number(annualRatePct) >= 0 && parseAmount(extraPayment) >= 0 && parseAmount(loanFee) >= 0)
   const valid = name.trim().length > 0 && parseAmount(amount) > 0 && isMonthKey(startMonth) && (!hasEnd || (isMonthKey(endMonth) && endMonth >= startMonth)) && (dayNum === undefined || (Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= 31)) && hasLoanDetails
 
   const submit = (e: React.FormEvent) => {
@@ -47,6 +48,7 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
       loanPrincipal: kind === 'credit' && parseAmount(loanPrincipal) > 0 ? parseAmount(loanPrincipal) : undefined,
       annualRatePct: kind === 'credit' && parseAmount(loanPrincipal) > 0 ? Number(annualRatePct) : undefined,
       extraPayment: kind === 'credit' && parseAmount(loanPrincipal) > 0 && parseAmount(extraPayment) > 0 ? parseAmount(extraPayment) : undefined,
+      loanFee: kind === 'credit' && parseAmount(loanPrincipal) > 0 && parseAmount(loanFee) > 0 ? parseAmount(loanFee) : undefined,
     })
   }
 
@@ -70,6 +72,7 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
             <Field label={t('form.loanPrincipal')}><AmountInput value={loanPrincipal} onChange={setLoanPrincipal} /></Field>
             <Field label={t('form.annualRate')}><Input type="number" min={0} step="0.01" value={annualRatePct} onChange={(e) => setAnnualRatePct(e.target.value)} placeholder="e.g. 3.5" /></Field>
             <Field label={t('form.extraPayment')} hint={t('form.extraPaymentHint')}><AmountInput value={extraPayment} onChange={setExtraPayment} /></Field>
+            <Field label={t('form.loanFee')} hint={t('form.loanFeeHint')}><AmountInput value={loanFee} onChange={setLoanFee} /></Field>
           </div>
         </div>
       )}
