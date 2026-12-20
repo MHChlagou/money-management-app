@@ -63,7 +63,7 @@ const en = {
   'quick.recent': 'Recent', 'quick.today': 'Today', 'quick.yesterday': 'Yesterday', 'quick.pickDay': 'Pick a date', 'quick.saved': 'Added {name}', 'quick.updated': 'Saved {name}',
   'palette.label': 'Search and quick add', 'palette.placeholder': 'Search, or type "Coffee 4.50" to add', 'palette.add': 'Add {name} for {amount}', 'palette.addTo': 'in {category}, today',
   'palette.goTo': 'Go to', 'palette.expenses': 'Expenses', 'palette.recurring': 'Recurring', 'palette.none': 'Nothing matches "{q}".', 'palette.keys': 'Enter to open, Esc to close',
-  'palette.placeholderShort': 'Search or quick add', 'palette.newExpense': 'New expense', 'palette.thisMonth': 'This month', 'palette.shortcuts': 'N new expense, 1 to 5 switch page, arrow keys change month',
+  'palette.placeholderShort': 'Search or quick add', 'palette.newExpense': 'New expense', 'palette.thisMonth': 'This month', 'palette.shortcuts': 'N new expense, 1 to 6 switch page, arrow keys change month',
   'nav.search': 'Search', 'nav.add': 'Add expense', 'nav.menu': 'Main',
   // forecast
   'fc.title': 'Next 6 months', 'fc.sub': 'Projected from your default salary and recurring costs', 'fc.coming': 'Coming months', 'fc.left': '{amount} left', 'fc.short': '{amount} short',
@@ -205,7 +205,7 @@ const fr: Record<Key, string> = {
   'quick.recent': 'Récents', 'quick.today': 'Aujourd’hui', 'quick.yesterday': 'Hier', 'quick.pickDay': 'Choisir une date', 'quick.saved': '{name} ajouté', 'quick.updated': '{name} enregistré',
   'palette.label': 'Recherche et ajout rapide', 'palette.placeholder': 'Rechercher, ou tapez « Café 4,50 » pour ajouter', 'palette.add': 'Ajouter {name} pour {amount}', 'palette.addTo': 'dans {category}, aujourd’hui',
   'palette.goTo': 'Aller à', 'palette.expenses': 'Dépenses', 'palette.recurring': 'Récurrents', 'palette.none': 'Aucun résultat pour « {q} ».', 'palette.keys': 'Entrée pour ouvrir, Échap pour fermer',
-  'palette.placeholderShort': 'Rechercher ou ajouter', 'palette.newExpense': 'Nouvelle dépense', 'palette.thisMonth': 'Ce mois-ci', 'palette.shortcuts': 'N nouvelle dépense, 1 à 5 changer de page, flèches pour changer de mois',
+  'palette.placeholderShort': 'Rechercher ou ajouter', 'palette.newExpense': 'Nouvelle dépense', 'palette.thisMonth': 'Ce mois-ci', 'palette.shortcuts': 'N nouvelle dépense, 1 à 6 changer de page, flèches pour changer de mois',
   'nav.search': 'Rechercher', 'nav.add': 'Ajouter une dépense', 'nav.menu': 'Principal',
   'fc.title': '6 prochains mois', 'fc.sub': 'Projection d’après votre salaire par défaut et vos dépenses récurrentes', 'fc.coming': 'Mois à venir', 'fc.left': 'reste {amount}', 'fc.short': 'manque {amount}',
   'fc.ends': 'fin de {name}', 'fc.lump': '{name} : {amount}', 'fc.quiet': 'Un mois habituel', 'fc.empty': 'Indiquez un salaire par défaut dans les Réglages pour voir les mois à venir.', 'fc.more': 'Les 6 mois',
