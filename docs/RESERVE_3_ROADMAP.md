@@ -31,7 +31,8 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Added v4 account and signed ledger transaction types with a backward-compatible v3 migration.
 - Added pure append-only transaction helpers, currency-aware account balances, and paired internal transfers.
 - Added tests for account balances, transaction validation, transfer atomicity, and zero-net transfer behavior.
-- Next: connect the ledger model to account-management and transaction-entry screens; preserve monthly recurring budgets as a planning layer.
+- Added a bilingual Accounts workspace: create/archive accounts, record income and expenses, post paired transfers, and inspect current balances and recent movements.
+- CSV export now includes ledger entries and account names. Existing monthly recurring budgets remain a separate planning layer.
 - Later: statement reconciliation and duplicate detection.
 
 ### 3.2 — IndexedDB
