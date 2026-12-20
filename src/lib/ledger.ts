@@ -120,3 +120,11 @@ export const reconcileAccount = (
   }, currency)
   return { ledger: nextLedger, currentBalance, statementBalance: roundMoney(input.statementBalance, currency), difference, adjusted: true }
 }
+
+/** Net-worth overview across all local accounts, with negative balances shown as liabilities. */
+export const accountOverview = (accounts: Account[], ledger: LedgerTransaction[], currency = 'EUR') => {
+  const balances = accounts.map((account) => accountBalance(account, ledger, currency))
+  const assets = sumMoney(balances.filter((balance) => balance > 0), currency)
+  const liabilities = sumMoney(balances.filter((balance) => balance < 0).map((balance) => Math.abs(balance)), currency)
+  return { assets, liabilities, netWorth: roundMoney(assets - liabilities, currency), accountCount: accounts.length }
+}
