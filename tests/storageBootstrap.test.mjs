@@ -40,3 +40,30 @@ test('does not overwrite a recovery snapshot when storage access or migration fa
   assert.equal(migrationFailed.source, 'invalid')
   assert.equal(migrationFailed.shouldMirror, false)
 })
+
+
+test('does not mirror migrated state when domain validation rejects its structure', () => {
+  const valid = loadLocalState(
+    () => storage(JSON.stringify({ version: 3, currency: 'USD' })),
+    'app',
+    migrate,
+    empty,
+    (state) => {
+      if (!Array.isArray(state.recurring)) throw new Error('recurring must be an array')
+      if (!state.months || Array.isArray(state.months)) throw new Error('months must be an object')
+      return state
+    },
+  )
+  const invalid = loadLocalState(
+    () => storage(JSON.stringify({ version: 3, currency: 'USD' })),
+    'app',
+    migrate,
+    empty,
+    () => { throw new Error('domain validation failed') },
+  )
+  assert.equal(valid.source, 'stored')
+  assert.equal(valid.shouldMirror, true)
+  assert.equal(invalid.source, 'invalid')
+  assert.equal(invalid.shouldMirror, false)
+  assert.equal(invalid.state.version, 4)
+})
