@@ -44,8 +44,9 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Keep export/import available as the recovery path.
 - Do not add a server dependency.
 
-### 3.3 — Planning and analytics
-- Add annual budgets, rollover rules, net worth, emergency-fund coverage, and scenario projections.
+### 3.3 — Planning and analytics (foundation in progress)
+- Added a live net-worth summary across account assets and liabilities.
+- Next: annual budgets, rollover rules, emergency-fund coverage, and scenario projections.
 - Model loans with principal, interest rate, payment schedule, fees, and early repayment.
 - Keep calculations deterministic and explainable.
 
