@@ -49,7 +49,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 - [x] Mirror canonical localStorage snapshots asynchronously and verify read-after-write.
 - [x] Add deterministic round-trip tests for mirrored snapshots and transaction-completion ordering.
 - [x] Add a validated IndexedDB snapshot read path and explicit, confirmation-gated recovery from Settings.
-- [ ] Add real-browser integration tests for interrupted writes and storage eviction.
+- [x] Add an interrupted-write regression test; real-browser storage-eviction coverage remains pending.
 - [ ] Switch the active adapter only after migration and rollback tests pass.
 - Keep export/import available as the recovery path; do not add a server dependency.
 
