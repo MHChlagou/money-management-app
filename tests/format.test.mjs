@@ -9,7 +9,7 @@ const javascript = ts.transpile(source, { module: ts.ModuleKind.ESNext, target: 
   .replace("from './i18n'", `from '${dataUrl('export const getLocale = () => "fr-FR"')}'`)
   .replace("from './store'", `from '${dataUrl('export const getState = () => ({ currency: globalThis.appCurrency })')}'`)
   .replace("from './money.js'", `from '${new URL('../src/lib/money.js', import.meta.url).href}'`)
-const { parseAmount } = await import(dataUrl(javascript))
+const { formatMoney, formatMoneyFit, parseAmount } = await import(dataUrl(javascript))
 const typed = (currency, raw) => { globalThis.appCurrency = currency; return parseAmount(raw) }
 
 test('reads typed amounts in two-decimal currencies', () => {
@@ -23,4 +23,15 @@ test('reads three decimals as millimes when the app currency is TND', () => {
     assert.equal(typed('TND', raw), expected, raw)
   }
   assert.equal(parseAmount('3,000', 'EUR'), 3000)
+})
+
+test('shows the decimals each currency uses', () => {
+  const plain = (text) => text.replace(/\s/g, ' ')
+  assert.equal(plain(formatMoney(12.345, 'TND')), '12,345 TND')
+  assert.equal(plain(formatMoney(12.5, 'TND')), '12,500 TND')
+  assert.equal(plain(formatMoney(12.5, 'EUR')), '12,50 €')
+  assert.match(plain(formatMoney(1250, 'JPY')), /^1 250 /)
+  assert.equal(plain(formatMoney(12.5, 'TND', { compact: true })), '13 TND')
+  assert.equal(plain(formatMoneyFit(1234567.891, 'TND')), '1 234 568 TND')
+  assert.equal(formatMoney(12.5, 'not a currency'), '12.50 not a currency')
 })

@@ -9,6 +9,7 @@ import { readIndexedDbSnapshot } from '../lib/indexedDb.js'
 import { allTransactions } from '../lib/calc'
 import { CATEGORY_COLORS, emptyState, type Category, type Language, type Theme } from '../lib/types'
 import { formatMoneyFit, parseAmount } from '../lib/format'
+import { fractionDigits } from '../lib/money.js'
 import { sampleState } from '../lib/sample'
 import { showToast } from '../lib/toast'
 import { askConfirm } from '../lib/confirm'
@@ -81,7 +82,8 @@ export function SettingsPage() {
   const exportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
     const rows = allTransactions(getState())
-    download(['month,date,name,category,type,amount,account', ...rows.map((r) => [r.month, r.date, r.name, r.category, r.type, r.amount.toFixed(2), r.account ?? ''].map(esc).join(','))].join('\n'), 'text/csv', 'csv')
+    const decimals = Math.max(2, fractionDigits(getState().currency))
+    download(['month,date,name,category,type,amount,account', ...rows.map((r) => [r.month, r.date, r.name, r.category, r.type, r.amount.toFixed(decimals), r.account ?? ''].map(esc).join(','))].join('\n'), 'text/csv', 'csv')
   }
 
   const importJson = async (file: File) => {

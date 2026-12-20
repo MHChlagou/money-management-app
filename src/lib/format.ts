@@ -1,17 +1,19 @@
 import { getLocale } from './i18n'
-import { isValidAmount, normalizeSeparators } from './money.js'
+import { fractionDigits, isValidAmount, normalizeSeparators } from './money.js'
 import { getState } from './store'
 
+/** Shows as many decimals as the currency has: two for EUR, three for TND, none for JPY. `compact` drops them. */
 export const formatMoney = (amount: number, currency: string, opts: { compact?: boolean } = {}) => {
+  const digits = opts.compact ? 0 : fractionDigits(currency)
   try {
     return new Intl.NumberFormat(getLocale(), {
       style: 'currency',
       currency,
-      maximumFractionDigits: opts.compact ? 0 : 2,
-      minimumFractionDigits: opts.compact ? 0 : 2,
+      maximumFractionDigits: digits,
+      minimumFractionDigits: digits,
     }).format(amount)
   } catch {
-    return `${amount.toFixed(2)} ${currency}`
+    return `${amount.toFixed(digits)} ${currency}`
   }
 }
 
