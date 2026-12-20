@@ -5,6 +5,7 @@ export interface LoanScheduleInput {
   annualRatePct: number
   monthlyPayment: number
   extraPayment?: number
+  upfrontFee?: number
   startMonth: string
   dayOfMonth?: number
   intervalMonths?: number
@@ -39,6 +40,7 @@ export const generateLoanSchedule = (input: LoanScheduleInput) => {
   const principal = roundMoney(input.principal, currency)
   const monthlyPayment = roundMoney(input.monthlyPayment, currency)
   const extraPayment = roundMoney(input.extraPayment ?? 0, currency)
+  const upfrontFee = roundMoney(input.upfrontFee ?? 0, currency)
   const rate = input.annualRatePct / 100 / 12
   const interval = input.intervalMonths ?? 1
   const day = input.dayOfMonth ?? 1
@@ -47,6 +49,7 @@ export const generateLoanSchedule = (input: LoanScheduleInput) => {
   if (!Number.isFinite(input.annualRatePct) || input.annualRatePct < 0) throw new Error('Annual interest rate must be zero or greater')
   if (!Number.isFinite(monthlyPayment) || monthlyPayment <= 0) throw new Error('Monthly payment must be greater than zero')
   if (!Number.isFinite(extraPayment) || extraPayment < 0) throw new Error('Extra payment cannot be negative')
+  if (!Number.isFinite(upfrontFee) || upfrontFee < 0) throw new Error('Upfront loan fee cannot be negative')
   if (!validMonth(input.startMonth)) throw new Error('Loan start month must use YYYY-MM')
   if (!Number.isInteger(interval) || interval < 1 || interval > 12) throw new Error('Payment interval must be between 1 and 12 months')
   if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error('Payment day must be between 1 and 31')
@@ -80,6 +83,8 @@ export const generateLoanSchedule = (input: LoanScheduleInput) => {
     installments,
     totalInterest: sumMoney(installments.map((row) => row.interest), currency),
     totalPaid: sumMoney(installments.map((row) => row.payment), currency),
+    totalFees: upfrontFee,
+    totalCost: addMoney(sumMoney(installments.map((row) => row.payment), currency), upfrontFee, currency),
     payoffDate: installments[installments.length - 1]?.date ?? null,
     installmentCount: installments.length,
   }
