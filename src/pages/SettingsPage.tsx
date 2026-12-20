@@ -49,7 +49,7 @@ export function SettingsPage() {
   const exportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
     const rows = allTransactions(getState())
-    download(['month,date,name,category,type,amount', ...rows.map((r) => [r.month, r.date, r.name, r.category, r.type, r.amount.toFixed(2)].map(esc).join(','))].join('\n'), 'text/csv', 'csv')
+    download(['month,date,name,category,type,amount,account', ...rows.map((r) => [r.month, r.date, r.name, r.category, r.type, r.amount.toFixed(2), r.account ?? ''].map(esc).join(','))].join('\n'), 'text/csv', 'csv')
   }
 
   const importJson = async (file: File) => {
