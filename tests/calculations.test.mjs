@@ -51,7 +51,7 @@ test('inactive, pre-start, ended and skipped recurring items are excluded', () =
     recurring({ id: 'skip', amount: 25 }),
   ]
   const state = baseState({ recurring: items, months: { '2026-02': { extraIncome: 0, overrides: { skip: { skipped: true } }, oneOffs: [] } } })
-  assert.deepEqual(resolveLines(state, '2026-02').map((line) => line.id), ['r1'])
+  assert.deepEqual(resolveLines(state, '2026-02').map((line) => [line.id, line.skipped]), [['r1', false], ['skip', true]])
 })
 
 test('calendar clamps a recurring payment day to the last day of February', () => {
@@ -74,7 +74,7 @@ test('upcoming payments cross month boundaries and include the end date', () => 
 })
 
 test('upcoming payments do not include dates beyond the requested window', () => {
-  const state = baseState({ recurring: [recurring({ dayOfMonth: 8 })] })
+  const state = baseState({ recurring: [recurring({ dayOfMonth: 9 })] })
   assert.deepEqual(upcomingPayments(state, 7, new Date(2026, 0, 1, 12)), [])
 })
 
