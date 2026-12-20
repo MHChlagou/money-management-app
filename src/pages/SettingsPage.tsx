@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { version } from '../../package.json'
 import { ChevronRight, Download, FileSpreadsheet, Plus, Trash2, Upload } from 'lucide-react'
 import { AmountInput, Button, Card, CategoryDot, cx, Field, IconButton, Input, Modal, PageHeader, SectionTitle, Segmented, Select } from '../components/ui'
 import { getState, migrate, replaceState, setState, useAppState } from '../lib/store'
@@ -56,7 +57,7 @@ export function SettingsPage() {
     Object.assign(document.createElement('a'), { href: url, download: `reserve-${new Date().toISOString().slice(0, 10)}.${ext}` }).click()
     URL.revokeObjectURL(url)
   }
-  const exportJson = () => download(JSON.stringify(createBackup(getState(), '2.0.0'), null, 2), 'application/json', 'json')
+  const exportJson = () => download(JSON.stringify(createBackup(getState(), version), null, 2), 'application/json', 'json')
   const restoreIndexedDb = async () => {
     setSnapshotLoading(true)
     try {
