@@ -4,6 +4,7 @@ import { migrate } from './migrations'
 import { parseBackup } from './backup'
 import { loadLocalState } from './storageBootstrap'
 import { mirrorStateToIndexedDB } from './indexedDb.js'
+import { saveLocalState, requestPersistentStorage as requestPersistentStorageFromBrowser } from './storageCapabilities'
 export { migrate } from './migrations'
 
 /**
@@ -49,14 +50,13 @@ const persist = () => {
     setStorageStatus('recovery')
     return
   }
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    setStorageStatus('saved')
-    mirrorToIndexedDb(state)
-  } catch (err) {
-    console.error('Could not persist state', err)
+  if (!saveLocalState(() => localStorage, STORAGE_KEY, state)) {
+    console.error('Could not persist state: storage quota, access, or serialization failure')
     setStorageStatus('error')
+    return
   }
+  setStorageStatus('saved')
+  mirrorToIndexedDb(state)
 }
 
 export const getState = () => state
@@ -126,9 +126,4 @@ const subscribe = (listener: () => void) => {
 
 export const useAppState = () => useSyncExternalStore(subscribe, getState, getState)
 
-/** Ask the browser to keep this origin's storage from being evicted under storage pressure. */
-export const requestPersistentStorage = async () => {
-  if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
-    try { await navigator.storage.persist() } catch { /* best effort */ }
-  }
-}
+export const requestPersistentStorage = requestPersistentStorageFromBrowser
