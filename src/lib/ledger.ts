@@ -149,7 +149,7 @@ export const netWorthTrend = (
   count = 6,
   currency = 'EUR',
 ): NetWorthPoint[] => {
-  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(endMonth) || !Number.isInteger(count) || count < 1 || count > 120) return []
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(endMonth) || !Number.isInteger(count) || count < 1 || count > 120) return []
   const [endYear, endMonthNumber] = endMonth.split('-').map(Number)
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(endYear, endMonthNumber - count + index, 1)
