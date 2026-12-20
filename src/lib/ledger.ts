@@ -80,7 +80,7 @@ export const findDuplicateTransactions = (
 ): LedgerTransaction[] => {
   const key = (entry: LedgerTransaction) => [
     entry.accountId, entry.date, roundMoney(entry.amount, currency).toString(),
-    entry.type, entry.description.trim().toLowerCase().replace(/\\s+/g, ' '),
+    entry.type, entry.description.trim().toLowerCase().replace(/\s+/g, ' '),
   ].join('|')
   const known = new Set(existing.map(key))
   const seen = new Set<string>()
