@@ -24,9 +24,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Report dependency audit findings
-        run: npm audit --json
-        continue-on-error: true
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
       - run: npm run lint
       - run: npm test
       - run: npm run build
