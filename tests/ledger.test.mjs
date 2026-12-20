@@ -8,7 +8,7 @@ const compile = (value) => ts.transpile(value, { module: ts.ModuleKind.ESNext, t
 const moneyUrl = new URL('../src/lib/money.js', import.meta.url).href
 const javascript = compile(source).replace("from './money.js'", `from '${moneyUrl}'`)
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`
-const { appendLedgerTransaction, createTransfer, accountBalance, reconcileAccount, findDuplicateTransactions, accountOverview } = await import(moduleUrl)
+const { appendLedgerTransaction, createTransfer, accountBalance, reconcileAccount, findDuplicateTransactions, accountOverview, netWorthTrend } = await import(moduleUrl)
 
 const accounts = [
   { id: 'bank', name: 'Main bank', type: 'bank', openingBalance: 1000, createdAt: '2026-01-01T00:00:00.000Z' },
@@ -126,4 +126,31 @@ test('calculates total assets, liabilities and net worth across accounts', () =>
   assert.equal(overview.liabilities, 250)
   assert.equal(overview.netWorth, 1320)
   assert.equal(overview.accountCount, 3)
+})
+
+
+test('calculates month-end net worth history using account creation dates and signed ledger movements', () => {
+  const historicalAccounts = [
+    { id: 'bank', name: 'Main bank', type: 'bank', openingBalance: 1000, createdAt: '2026-01-01T10:00:00.000Z' },
+    { id: 'card', name: 'Credit card', type: 'credit', openingBalance: -100, createdAt: '2026-02-15T10:00:00.000Z' },
+  ]
+  const history = netWorthTrend(historicalAccounts, [
+    tx({ id: 'feb-income', date: '2026-02-10', amount: 500 }),
+    tx({ id: 'mar-expense', date: '2026-03-31', amount: -200, type: 'expense' }),
+    tx({ id: 'april-income', date: '2026-04-01', amount: 900 }),
+    tx({ id: 'card-expense', accountId: 'card', date: '2026-02-20', amount: -30, type: 'expense' }),
+  ], '2026-03', 3)
+  assert.deepEqual(history.map(({ key, assets, liabilities, netWorth, accountCount }) => ({ key, assets, liabilities, netWorth, accountCount })), [
+    { key: '2026-01', assets: 1000, liabilities: 0, netWorth: 1000, accountCount: 1 },
+    { key: '2026-02', assets: 1500, liabilities: 130, netWorth: 1370, accountCount: 2 },
+    { key: '2026-03', assets: 1300, liabilities: 130, netWorth: 1170, accountCount: 2 },
+  ])
+})
+
+test('net worth history is deterministic for zero- and three-decimal currencies and rejects invalid ranges', () => {
+  const account = { ...accounts[0], openingBalance: 100.555, createdAt: '2026-01-01T00:00:00.000Z' }
+  assert.equal(netWorthTrend([account], [], '2026-01', 1, 'JPY')[0].netWorth, 101)
+  assert.equal(netWorthTrend([account], [], '2026-01', 1, 'KWD')[0].netWorth, 100.555)
+  assert.deepEqual(netWorthTrend([account], [], '2026-13', 6), [])
+  assert.deepEqual(netWorthTrend([account], [], '2026-01', 0), [])
 })
