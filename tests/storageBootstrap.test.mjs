@@ -8,7 +8,7 @@ const javascript = ts.transpile(source, { module: ts.ModuleKind.ESNext, target: 
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`
 const { loadLocalState } = await import(moduleUrl)
 
-const empty = () => ({ version: 4, currency: 'EUR', months: {}, accounts: [], ledger: [] })
+const empty = () => ({ version: 4, currency: 'EUR', recurring: [], months: {}, categories: [], pots: [], accounts: [], ledger: [] })
 const migrate = (value) => ({ ...empty(), ...value, version: 4 })
 const storage = (value) => ({ getItem: () => value })
 
