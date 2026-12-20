@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript'
+
+const source = await readFile(new URL('../src/lib/ledger.ts', import.meta.url), 'utf8')
+const compile = (value) => ts.transpile(value, { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 })
+const moneyUrl = new URL('../src/lib/money.js', import.meta.url).href
+const javascript = compile(source).replace("from './money.js'", `from '${moneyUrl}'`)
+const moduleUrl = `data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`
+const { appendLedgerTransaction, createTransfer, accountBalance } = await import(moduleUrl)
+
+const accounts = [
+  { id: 'bank', name: 'Main bank', type: 'bank', openingBalance: 1000, createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'cash', name: 'Cash', type: 'cash', openingBalance: 100, createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'card', name: 'Credit card', type: 'credit', openingBalance: -250, createdAt: '2026-01-01T00:00:00.000Z' },
+]
+const tx = (overrides = {}) => ({
+  id: 'tx-1', accountId: 'bank', date: '2026-02-01', amount: 250,
+  type: 'income', description: 'Salary', createdAt: '2026-02-01T08:00:00.000Z', ...overrides,
+})
+const transfer = (overrides = {}) => ({
+  fromAccountId: 'bank', toAccountId: 'cash', amount: 25.5, date: '2026-02-05',
+  description: 'ATM withdrawal', createdAt: '2026-02-05T12:00:00.000Z',
+  transferId: 'transfer-1', outgoingId: 'transfer-out', incomingId: 'transfer-in', ...overrides,
+})
+
+test('appends income and expense entries without mutating existing ledger records', () => {
+  const initial = [tx({ id: 'existing' })]
+  const next = appendLedgerTransaction(accounts, initial, tx({ id: 'new-income' }))
+  assert.equal(initial.length, 1)
+  assert.equal(next.length, 2)
+  const expense = appendLedgerTransaction(accounts, next, tx({ id: 'expense', amount: -12.34, type: 'expense' }))
+  assert.equal(expense[2].amount, -12.34)
+})
+
+test('rejects invalid accounts, duplicate ids, invalid dates and incorrect signs', () => {
+  assert.throws(() => appendLedgerTransaction(accounts, [], tx({ accountId: 'missing' })), /Unknown account/)
+  assert.throws(() => appendLedgerTransaction(accounts, [tx()], tx()), /unique/)
+  assert.throws(() => appendLedgerTransaction(accounts, [], tx({ date: '2026-02-30' })), /valid/)
+  assert.throws(() => appendLedgerTransaction(accounts, [], tx({ amount: -1 })), /Income/)
+  assert.throws(() => appendLedgerTransaction(accounts, [], tx({ type: 'expense', amount: 1 })), /Expense/)
+  assert.throws(() => appendLedgerTransaction(accounts, [], tx({ type: 'transfer' })), /createTransfer/)
+})
+
+test('posts transfers as two linked opposite entries with zero cross-account net effect', () => {
+  const result = createTransfer(accounts, [], transfer())
+  assert.equal(result.length, 2)
+  assert.deepEqual(result.map((entry) => [entry.accountId, entry.amount, entry.transferId]), [
+    ['bank', -25.5, 'transfer-1'],
+    ['cash', 25.5, 'transfer-1'],
+  ])
+  assert.equal(result.reduce((sum, entry) => sum + entry.amount, 0), 0)
+  assert.equal(accountBalance(accounts[0], result), 974.5)
+  assert.equal(accountBalance(accounts[1], result), 125.5)
+})
+
+test('rounds transfer values at the selected currency precision', () => {
+  const result = createTransfer(accounts, [], transfer({ amount: 0.1 + 0.2 }))
+  assert.equal(result[0].amount, -0.3)
+  assert.equal(result[1].amount, 0.3)
+})
+
+test('rejects invalid or ambiguous transfers before adding either side', () => {
+  assert.throws(() => createTransfer(accounts, [], transfer({ toAccountId: 'bank' })), /different accounts/)
+  assert.throws(() => createTransfer(accounts, [], transfer({ toAccountId: 'missing' })), /Unknown account/)
+  assert.throws(() => createTransfer(accounts, [], transfer({ amount: 0 })), /greater than zero/)
+  assert.throws(() => createTransfer(accounts, [], transfer({ date: '2026-13-01' })), /valid/)
+  assert.throws(() => createTransfer(accounts, [], transfer({ outgoingId: 'same', incomingId: 'same' })), /unique/)
+  const posted = createTransfer(accounts, [], transfer())
+  assert.throws(() => createTransfer(accounts, posted, transfer()), /Transfer id must be unique/)
+})
+
+test('calculates balances for asset and liability accounts using signed movements', () => {
+  const ledger = [
+    tx({ id: 'salary', amount: 3000 }),
+    tx({ id: 'rent', amount: -900, type: 'expense' }),
+    tx({ id: 'card-payment', accountId: 'card', amount: 200, type: 'income' }),
+  ]
+  assert.equal(accountBalance(accounts[0], ledger), 3100)
+  assert.equal(accountBalance(accounts[2], ledger), -50)
+})
