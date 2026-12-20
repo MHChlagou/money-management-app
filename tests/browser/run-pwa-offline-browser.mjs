@@ -1,8 +1,8 @@
 import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { WebSocket } from 'node:ws'
 
 const chrome = process.env.CHROME_BIN
 if (!chrome) throw new Error('CHROME_BIN must point to a Chromium executable')
@@ -72,7 +72,7 @@ try {
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Pages-like static host did not serve ${url}`)
 
-  browser = (await import('node:child_process')).spawn(chrome, [
+  browser = spawn(chrome, [
     '--headless',
     '--no-sandbox',
     '--disable-gpu',
@@ -102,15 +102,15 @@ try {
 
   socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
-    socket.once('open', resolve)
-    socket.once('error', reject)
+    socket.addEventListener('open', resolve, { once: true })
+    socket.addEventListener('error', reject, { once: true })
   })
 
   let nextId = 0
   const pending = new Map()
   const browserErrors = []
-  socket.on('message', (raw) => {
-    const message = JSON.parse(raw.toString())
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data)
     if (message.method === 'Runtime.exceptionThrown' || message.method === 'Log.entryAdded' || message.method === 'Network.loadingFailed') {
       browserErrors.push(message)
     }
