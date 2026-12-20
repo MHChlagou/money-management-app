@@ -13,11 +13,12 @@ Reserve remains a static PWA hosted on GitHub Pages. The core product must not r
 - Import size limit (10 MiB), structural validation, month-key validation, and unsafe-property rejection.
 - CI workflow for pull requests and pushes to main: dependency audit (moderate+ threshold), lint, tests, production build, and native Chromium IndexedDB integration.
 - Dependency security refresh removed all 11 npm audit findings without force-upgrading major versions; the current audit reports zero vulnerabilities.
-- GitHub Pages deployment remains unchanged and static.
+- GitHub Pages deployment remains static; lint and tests now run before each release build.
 
 ## IndexedDB shadow-copy milestone (in progress)
 - Added a versioned IndexedDB snapshot repository with schema creation, ordered writes, and read-after-write verification.
 - Existing localStorage remains the sole source of truth; valid loaded state, successful localStorage saves, and cross-tab updates are mirrored asynchronously to IndexedDB.
+- If localStorage is empty but the IndexedDB copy holds data, the app enters recovery mode instead of starting fresh and overwriting the copy.
 - Startup never seeds IndexedDB from empty defaults or unreadable/corrupt localStorage, preserving any older recovery snapshot.
 - Migrated localStorage state is domain-validated before it can seed the IndexedDB shadow copy; malformed persisted records enter recovery mode instead.
 - If localStorage is unreadable, writes are held in memory until the user explicitly restores, imports, or resets data; a recovery banner links to Settings.
