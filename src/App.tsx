@@ -5,6 +5,7 @@ import { MonthPage } from './pages/MonthPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { RecurringPage } from './pages/RecurringPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { AccountsPage } from './pages/AccountsPage'
 import { currentMonthKey, shiftMonth } from './lib/months'
 import { getState, requestPersistentStorage, useAppState, useStorageStatus } from './lib/store'
 import { applyTheme, watchSystemTheme } from './lib/theme'
@@ -39,7 +40,7 @@ function useShortcuts({ tab, monthKey, setTab, setMonthKey }: { tab: Tab; monthK
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || paletteOpen || document.querySelector('[aria-modal="true"]')) return
       if (e.key === '/') { e.preventDefault(); setPaletteOpen(true) }
       else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openExpenseSheet({ monthKey }) }
-      else if (/^[1-5]$/.test(e.key)) setTab(TABS[Number(e.key) - 1].id)
+      else if (/^[1-6]$/.test(e.key)) setTab(TABS[Number(e.key) - 1].id)
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && MONTH_TABS.includes(tab) && !(e.target instanceof Element && e.target.closest('[role="slider"]'))) {
         setMonthKey(shiftMonth(monthKey, e.key === 'ArrowLeft' ? -1 : 1))
       }
@@ -83,6 +84,7 @@ export default function App() {
             {tab === 'month' && <MonthPage monthKey={monthKey} onMonthChange={setMonthKey} goTo={setTab} />}
             {tab === 'calendar' && <CalendarPage monthKey={monthKey} onMonthChange={setMonthKey} />}
             {tab === 'recurring' && <RecurringPage />}
+            {tab === 'accounts' && <AccountsPage />}
             {tab === 'insights' && <Suspense fallback={<div className="h-[70vh]" aria-busy="true" />}><InsightsPage monthKey={monthKey} onMonthChange={setMonthKey} /></Suspense>}
             {tab === 'settings' && <SettingsPage />}
           </div>
