@@ -27,3 +27,19 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  browser-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: browser-actions/setup-chrome@v1
+        id: setup-chrome
+      - name: Run native IndexedDB browser integration
+        run: node tests/browser/run-indexeddb-browser.mjs
+        env:
+          CHROME_BIN: ${{ steps.setup-chrome.outputs.chrome-path }}
