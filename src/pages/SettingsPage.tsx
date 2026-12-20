@@ -54,8 +54,7 @@ export function SettingsPage() {
 
   const importJson = async (file: File) => {
     try {
-      const parsed = JSON.parse(await file.text())
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.recurring) || typeof parsed.months !== 'object') throw new Error(t('set.notBackup'))
+      const parsed = parseBackupText(await file.text())
       if (!(await askConfirm(t('set.replaceConfirm'), { confirmLabel: t('confirm.replace'), danger: true }))) return
       replaceState({ ...migrate(parsed), onboarded: true })
       setMsg(t('set.restored'))
