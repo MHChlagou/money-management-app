@@ -243,7 +243,7 @@ test('annual budget status reports year-to-date spend and full-year projection',
   assert.equal(result.monthsElapsed, 3)
 })
 
-test('annual budget projection respects rollover allowances and caps elapsed months', async () => {
+test('annual budget projection keeps rollover from double-counting annual allocations and caps elapsed months', async () => {
   const category = { id: 'home', name: 'Home', icon: '🏠', color: '#000000', budget: 100, rollover: true }
   const state = baseState({
     categories: [category],
@@ -251,8 +251,8 @@ test('annual budget projection respects rollover allowances and caps elapsed mon
   })
   const result = annualBudgetStatus(state, 2026, 99)[0]
   assert.equal(result.monthsElapsed, 12)
-  assert.equal(result.budgetToDate, 1250)
-  assert.equal(result.annualBudget, 1250)
+  assert.equal(result.budgetToDate, 1200)
+  assert.equal(result.annualBudget, 1200)
   assert.equal(result.spentToDate, 50)
   assert.equal(result.projectedAnnualSpend, 50)
 })
