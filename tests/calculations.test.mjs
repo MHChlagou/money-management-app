@@ -1,0 +1,119 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript'
+
+const root = new URL('../src/lib/', import.meta.url)
+const read = (name) => readFile(new URL(name, root), 'utf8')
+const compile = (source) => ts.transpile(source, { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 })
+const dataUrl = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
+
+const typesUrl = dataUrl(compile(await read('types.ts')))
+const i18nUrl = dataUrl('export const categoryName = (_id, name) => name; export const t = (key) => key; export const getLocale = () => "en-GB";')
+const monthsSource = compile(await read('months.ts')).replace("from './i18n'", `from '${i18nUrl}'`)
+const monthsUrl = dataUrl(monthsSource)
+const moneyUrl = new URL('money.js', root).href
+const formatUrl = dataUrl('export const parseAmount = (value) => Number(value) || 0;')
+let calcSource = compile(await read('calc.ts'))
+calcSource = calcSource
+  .replace("from './types'", `from '${typesUrl}'`)
+  .replace("from './months'", `from '${monthsUrl}'`)
+  .replace("from './i18n'", `from '${i18nUrl}'`)
+  .replace("from './format'", `from '${formatUrl}'`)
+  .replace("from './money.js'", `from '${moneyUrl}'`)
+const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize } = await import(dataUrl(calcSource))
+
+const baseState = (overrides = {}) => ({
+  version: 3, currency: 'EUR', savingsGoalPct: 20, defaultSalary: 3000, theme: 'dark', language: 'en',
+  onboarded: true, categories: [{ id: 'home', name: 'Home', icon: '🏠', color: '#000000' }],
+  recurring: [], months: {}, pots: [], ...overrides,
+})
+const recurring = (overrides = {}) => ({
+  id: 'r1', name: 'Rent', amount: 900, kind: 'bill', categoryId: 'home',
+  startMonth: '2026-01', intervalMonths: 1, active: true, ...overrides,
+})
+
+test('recurring schedules stay anchored to their first charge month', () => {
+  const item = recurring({ intervalMonths: 3 })
+  assert.equal(appliesToMonth(item, '2026-01'), true)
+  assert.equal(appliesToMonth(item, '2026-02'), false)
+  assert.equal(appliesToMonth(item, '2026-04'), true)
+  assert.equal(appliesToMonth(item, '2026-07'), true)
+  assert.equal(appliesToMonth({ ...item, endMonth: '2026-06' }, '2026-07'), false)
+})
+
+test('inactive, pre-start, ended and skipped recurring items are excluded', () => {
+  const items = [
+    recurring(),
+    recurring({ id: 'paused', active: false }),
+    recurring({ id: 'future', startMonth: '2026-03' }),
+    recurring({ id: 'ended', endMonth: '2026-01' }),
+    recurring({ id: 'skip', amount: 25 }),
+  ]
+  const state = baseState({ recurring: items, months: { '2026-02': { extraIncome: 0, overrides: { skip: { skipped: true } }, oneOffs: [] } } })
+  assert.deepEqual(resolveLines(state, '2026-02').map((line) => line.id), ['r1'])
+})
+
+test('calendar clamps a recurring payment day to the last day of February', () => {
+  const state = baseState({ recurring: [recurring({ dayOfMonth: 31 })] })
+  const entries = entriesByDay(state, '2026-02')
+  assert.equal(entries.has(28), true)
+  assert.equal(entries.get(28)[0].name, 'Rent')
+})
+
+test('upcoming payments cross month boundaries and include the end date', () => {
+  const state = baseState({ recurring: [
+    recurring({ id: 'last-day', dayOfMonth: 31 }),
+    recurring({ id: 'first-day', dayOfMonth: 2 }),
+  ] })
+  const result = upcomingPayments(state, 4, new Date(2026, 0, 30, 12))
+  assert.deepEqual(result.map((entry) => [entry.monthKey, entry.day, entry.id]), [
+    ['2026-01', 31, 'last-day'],
+    ['2026-02', 2, 'first-day'],
+  ])
+})
+
+test('upcoming payments do not include dates beyond the requested window', () => {
+  const state = baseState({ recurring: [recurring({ dayOfMonth: 8 })] })
+  assert.deepEqual(upcomingPayments(state, 7, new Date(2026, 0, 1, 12)), [])
+})
+
+test('savings contributions calculate net monthly movement and balance', () => {
+  const pot = { id: 'p1', name: 'Emergency', icon: '💰', color: '#000000', contributions: [
+    { id: 'c1', date: '2026-02-02', amount: 250 },
+    { id: 'c2', date: '2026-02-20', amount: -40 },
+    { id: 'c3', date: '2026-01-20', amount: 100 },
+  ] }
+  const state = baseState({ pots: [pot] })
+  assert.equal(monthSetAside(state, '2026-02'), 210)
+  assert.equal(potBalance(pot), 310)
+})
+
+test('credit progress counts only scheduled instalment months through the current month', () => {
+  const item = recurring({ amount: 200, intervalMonths: 3, startMonth: '2026-01', endMonth: '2026-10' })
+  assert.deepEqual(creditProgress(item, '2026-05'), { total: 4, done: 2, left: 2, remaining: 400, ratio: 0.5 })
+  assert.equal(creditProgress(item, '2025-12').done, 0)
+  assert.equal(creditProgress(item, '2027-01').left, 0)
+})
+
+test('next charge respects paused items, anchored intervals and inclusive end month', () => {
+  const item = recurring({ intervalMonths: 3, endMonth: '2026-07' })
+  assert.equal(nextCharge(item, '2026-02'), '2026-04')
+  assert.equal(nextCharge(item, '2026-05'), '2026-07')
+  assert.equal(nextCharge(item, '2026-08'), null)
+  assert.equal(nextCharge({ ...item, active: false }, '2026-01'), null)
+})
+
+test('monthly summary reconciles income, expenses and net savings movements', () => {
+  const state = baseState({
+    recurring: [recurring({ amount: 100 })],
+    months: { '2026-02': { salary: 2800, extraIncome: 200, overrides: {}, oneOffs: [{ id: 'e1', name: 'Repair', amount: 50, categoryId: 'home', date: '2026-02-10' }] } },
+    pots: [{ id: 'p1', name: 'Emergency', icon: '💰', color: '#000000', contributions: [{ id: 'c1', date: '2026-02-15', amount: 300 }] }],
+  })
+  const summary = summarize(state, '2026-02')
+  assert.equal(summary.income, 3000)
+  assert.equal(summary.expenses, 150)
+  assert.equal(summary.kept, 2850)
+  assert.equal(summary.setAside, 300)
+  assert.equal(summary.remaining, 2550)
+})
