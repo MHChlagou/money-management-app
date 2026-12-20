@@ -34,7 +34,7 @@ export interface InsightContext {
 export const buildContext = (state: AppState, monthKey: string): InsightContext => {
   const s = summarize(state, monthKey)
   const lines = resolveLines(state, monthKey)
-  const kinds = byKind(lines)
+  const kinds = byKind(lines, state.currency)
   return {
     state, monthKey, lines,
     income: s.income, expenses: s.expenses, kept: s.kept, remaining: s.remaining, setAside: s.setAside, savingsRate: s.savingsRate,

@@ -20,6 +20,10 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
   const t = useT()
   const [name, setName] = useState(initial?.name ?? '')
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '')
+  const [loanPrincipal, setLoanPrincipal] = useState(initial?.loanPrincipal ? String(initial.loanPrincipal) : '')
+  const [annualRatePct, setAnnualRatePct] = useState(initial?.annualRatePct !== undefined ? String(initial.annualRatePct) : '')
+  const [extraPayment, setExtraPayment] = useState(initial?.extraPayment ? String(initial.extraPayment) : '')
+  const [loanFee, setLoanFee] = useState(initial?.loanFee ? String(initial.loanFee) : '')
   const [kind, setKind] = useState<RecurringKind>(initial?.kind ?? 'subscription')
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? 'other')
   const [interval, setInterval] = useState(initial?.intervalMonths ?? 1)
@@ -31,7 +35,8 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
 
   const dayNum = day ? Number(day) : undefined
   const isMonthKey = (k: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k)
-  const valid = name.trim().length > 0 && parseAmount(amount) > 0 && isMonthKey(startMonth) && (!hasEnd || (isMonthKey(endMonth) && endMonth >= startMonth)) && (dayNum === undefined || (Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= 31))
+  const hasLoanDetails = kind !== 'credit' || !loanPrincipal || (parseAmount(loanPrincipal) > 0 && annualRatePct.trim() !== '' && Number.isFinite(Number(annualRatePct)) && Number(annualRatePct) >= 0 && parseAmount(extraPayment) >= 0 && parseAmount(loanFee) >= 0)
+  const valid = name.trim().length > 0 && parseAmount(amount) > 0 && isMonthKey(startMonth) && (!hasEnd || (isMonthKey(endMonth) && endMonth >= startMonth)) && (dayNum === undefined || (Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= 31)) && hasLoanDetails
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -40,6 +45,10 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
       id: initial?.id ?? newId(), name: name.trim(), amount: parseAmount(amount), kind, categoryId,
       intervalMonths: interval, dayOfMonth: dayNum, startMonth, endMonth: hasEnd ? endMonth : undefined,
       active: initial?.active ?? true, note: note.trim() || undefined,
+      loanPrincipal: kind === 'credit' && parseAmount(loanPrincipal) > 0 ? parseAmount(loanPrincipal) : undefined,
+      annualRatePct: kind === 'credit' && parseAmount(loanPrincipal) > 0 ? Number(annualRatePct) : undefined,
+      extraPayment: kind === 'credit' && parseAmount(loanPrincipal) > 0 && parseAmount(extraPayment) > 0 ? parseAmount(extraPayment) : undefined,
+      loanFee: kind === 'credit' && parseAmount(loanPrincipal) > 0 && parseAmount(loanFee) > 0 ? parseAmount(loanFee) : undefined,
     })
   }
 
@@ -56,6 +65,17 @@ export function RecurringForm({ initial, onSave, onCancel }: Props) {
           </Select>
         </Field>
       </div>
+      {kind === 'credit' && (
+        <div className="rounded-2xl bg-sunk p-3">
+          <p className="mb-3 text-sm font-semibold">{t('form.loanDetails')}</p>
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+            <Field label={t('form.loanPrincipal')}><AmountInput value={loanPrincipal} onChange={setLoanPrincipal} /></Field>
+            <Field label={t('form.annualRate')}><Input type="number" min={0} step="0.01" value={annualRatePct} onChange={(e) => setAnnualRatePct(e.target.value)} placeholder="e.g. 3.5" /></Field>
+            <Field label={t('form.extraPayment')} hint={t('form.extraPaymentHint')}><AmountInput value={extraPayment} onChange={setExtraPayment} /></Field>
+            <Field label={t('form.loanFee')} hint={t('form.loanFeeHint')}><AmountInput value={loanFee} onChange={setLoanFee} /></Field>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
         <Field label={t('form.type')}>
           <Select value={kind} onChange={(e) => setKind(e.target.value as RecurringKind)}>

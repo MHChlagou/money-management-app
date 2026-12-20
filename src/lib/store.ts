@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_CATEGORIES, emptyMonth, emptyState, type AppState, type Category, type MonthRecord, type OneOffExpense } from './types'
+import { emptyMonth, emptyState, type AppState, type MonthRecord, type OneOffExpense } from './types'
+import { migrate } from './migrations'
+import { parseBackup } from './backup'
+import { hasRecoverableData, loadLocalState } from './storageBootstrap'
+import { mirrorStateToIndexedDB, readIndexedDbSnapshot } from './indexedDb.js'
+import { saveLocalState, requestPersistentStorage as requestPersistentStorageFromBrowser } from './storageCapabilities'
+export { migrate } from './migrations'
 
 /**
  * A tiny external store persisted to localStorage.
@@ -8,88 +14,78 @@ import { DEFAULT_CATEGORIES, emptyMonth, emptyState, type AppState, type Categor
  */
 const STORAGE_KEY = 'monthly-money:v1'
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'other'
-
-/** Upgrades any older saved shape to the current one. Safe to run on current data too. */
-export const migrate = (input: unknown): AppState => {
-  const raw = (input ?? {}) as Record<string, unknown>
-  const base = emptyState()
-  const version = typeof raw.version === 'number' ? raw.version : 0
-
-  const categories: Category[] = Array.isArray(raw.categories) && raw.categories.length
-    ? (raw.categories as Category[])
-    : DEFAULT_CATEGORIES.map((c) => ({ ...c }))
-
-  // v1 stored the category as a free-text name; map names to category ids, creating any missing ones.
-  const ensureCategory = (name: unknown): string => {
-    const label = typeof name === 'string' && name.trim() ? name.trim() : 'Other'
-    const found = categories.find((c) => c.name.toLowerCase() === label.toLowerCase())
-    if (found) return found.id
-    const created: Category = { id: slug(label), name: label, icon: '🏷️', color: '#64748b' }
-    categories.push(created)
-    return created.id
-  }
-
-  type LegacyItem = Record<string, unknown> & { category?: string; categoryId?: string }
-  const recurring = (Array.isArray(raw.recurring) ? (raw.recurring as LegacyItem[]) : []).map((r) => ({
-    ...r,
-    categoryId: r.categoryId ?? ensureCategory(r.category),
-    intervalMonths: typeof r.intervalMonths === 'number' ? r.intervalMonths : 1,
-  })) as AppState['recurring']
-
-  const months: AppState['months'] = {}
-  for (const [key, m] of Object.entries((raw.months ?? {}) as Record<string, Record<string, unknown>>)) {
-    const oneOffs = (Array.isArray(m.oneOffs) ? (m.oneOffs as LegacyItem[]) : []).map((e) => ({
-      ...e,
-      categoryId: e.categoryId ?? ensureCategory(e.category),
-    })) as AppState['months'][string]['oneOffs']
-    months[key] = {
-      salary: typeof m.salary === 'number' && (version >= 2 || m.salary > 0) ? m.salary : undefined,
-      extraIncome: typeof m.extraIncome === 'number' ? m.extraIncome : 0,
-      overrides: (m.overrides as AppState['months'][string]['overrides']) ?? {},
-      oneOffs,
-      note: typeof m.note === 'string' ? m.note : undefined,
-    }
-  }
-
-  return {
-    ...base,
-    currency: typeof raw.currency === 'string' ? raw.currency : base.currency,
-    savingsGoalPct: typeof raw.savingsGoalPct === 'number' ? raw.savingsGoalPct : base.savingsGoalPct,
-    defaultSalary: typeof raw.defaultSalary === 'number' ? raw.defaultSalary : base.defaultSalary,
-    theme: raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system' ? (raw.theme as AppState['theme']) : base.theme,
-    categories,
-    recurring,
-    months,
-    pots: Array.isArray(raw.pots) ? (raw.pots as AppState['pots']) : [],
-    language: raw.language === 'fr' || raw.language === 'en' ? raw.language : base.language,
-    userName: typeof raw.userName === 'string' && raw.userName.trim() ? raw.userName.trim() : undefined,
-    // Existing users (anything already saved) skip the welcome sheet; brand-new installs see it.
-    onboarded: typeof raw.onboarded === 'boolean' ? raw.onboarded : version > 0,
-    version: 3,
-  }
+export type StorageStatus = 'saved' | 'error' | 'recovery' | 'checking'
+let storageStatus: StorageStatus = 'saved'
+const storageStatusListeners = new Set<() => void>()
+const setStorageStatus = (next: StorageStatus) => {
+  if (storageStatus === next) return
+  storageStatus = next
+  storageStatusListeners.forEach((listener) => listener())
 }
 
-const load = (): AppState => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return emptyState()
-    return migrate(JSON.parse(raw))
-  } catch {
-    return emptyState()
-  }
-}
 
-let state: AppState = load()
+// Treat structurally invalid persisted data as a recovery case, never as a snapshot source.
+const validate = (next: AppState) => {
+  parseBackup(next)
+  return next
+}
+const loaded = loadLocalState(() => localStorage, STORAGE_KEY, migrate, emptyState, validate)
+let recoveryPending = loaded.source === 'invalid'
+if (recoveryPending) storageStatus = 'recovery'
+// Empty localStorage is either a first launch or lost data. Hold writes until the IndexedDB copy tells which.
+let checkingSnapshot = loaded.source === 'empty'
+let changedWhileChecking = false
+if (checkingSnapshot) storageStatus = 'checking'
+let state: AppState = loaded.state
+let indexedDbQueue: Promise<unknown> = Promise.resolve()
+const mirrorToIndexedDb = (snapshot: AppState) => {
+  // Preserve write order so a slow earlier snapshot cannot overwrite a newer one.
+  indexedDbQueue = indexedDbQueue
+    .then(() => mirrorStateToIndexedDB(snapshot))
+    .catch(() => false)
+}
+if (loaded.shouldMirror) mirrorToIndexedDb(state)
+
 const listeners = new Set<() => void>()
 
 const persist = () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  } catch (err) {
-    console.error('Could not persist state', err)
+  if (checkingSnapshot) {
+    changedWhileChecking = true
+    return
+  }
+  if (recoveryPending) {
+    // Keep the older IndexedDB snapshot intact until the user explicitly restores,
+    // imports, or resets the dataset through replaceState().
+    setStorageStatus('recovery')
+    return
+  }
+  if (!saveLocalState(() => localStorage, STORAGE_KEY, state)) {
+    console.error('Could not persist state: storage quota, access, or serialization failure')
+    setStorageStatus('error')
+    return
+  }
+  setStorageStatus('saved')
+  mirrorToIndexedDb(state)
+}
+
+const SNAPSHOT_CHECK_TIMEOUT_MS = 3000
+
+const checkForLostData = async () => {
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), SNAPSHOT_CHECK_TIMEOUT_MS))
+  const snapshot = await Promise.race([readIndexedDbSnapshot(), timeout])
+  // The user, or another tab, may already have settled the question by replacing the data.
+  if (!checkingSnapshot) return
+  checkingSnapshot = false
+  if (snapshot && hasRecoverableData(snapshot.state)) {
+    recoveryPending = true
+    setStorageStatus('recovery')
+  } else if (changedWhileChecking) {
+    persist()
+  } else {
+    setStorageStatus('saved')
   }
 }
+if (checkingSnapshot) void checkForLostData()
 
 export const getState = () => state
 
@@ -99,7 +95,11 @@ export const setState = (updater: (prev: AppState) => AppState) => {
   listeners.forEach((l) => l())
 }
 
-export const replaceState = (next: AppState) => setState(() => next)
+export const replaceState = (next: AppState) => {
+  recoveryPending = false
+  checkingSnapshot = false
+  setState(() => next)
+}
 
 /** Applies `fn` to one month's record, creating the record if the month has none yet. */
 export const updateMonth = (key: string, fn: (m: MonthRecord) => MonthRecord) =>
@@ -124,6 +124,33 @@ export const saveOneOff = (e: OneOffExpense, previousMonthKey?: string) => {
 export const deleteOneOff = (e: OneOffExpense) =>
   updateMonth(e.date.slice(0, 7), (m) => ({ ...m, oneOffs: m.oneOffs.filter((x) => x.id !== e.id) }))
 
+const subscribeStorageStatus = (listener: () => void) => {
+  storageStatusListeners.add(listener)
+  return () => storageStatusListeners.delete(listener)
+}
+
+export const getStorageStatus = () => storageStatus
+export const useStorageStatus = () => useSyncExternalStore(subscribeStorageStatus, getStorageStatus, getStorageStatus)
+
+// A storage event fires in every other same-origin tab, never in the tab that made the write.
+// Last successful write wins; incoming data is migrated before it reaches React subscribers.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY || event.newValue === null) return
+    try {
+      state = validate(migrate(JSON.parse(event.newValue)))
+      // localStorage holds good data again, so this tab can resume saving.
+      recoveryPending = false
+      checkingSnapshot = false
+      setStorageStatus('saved')
+      mirrorToIndexedDb(state)
+      listeners.forEach((listener) => listener())
+    } catch (err) {
+      console.error('Could not apply storage update from another tab', err)
+    }
+  })
+}
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -131,9 +158,4 @@ const subscribe = (listener: () => void) => {
 
 export const useAppState = () => useSyncExternalStore(subscribe, getState, getState)
 
-/** Ask the browser to keep this origin's storage from being evicted under storage pressure. */
-export const requestPersistentStorage = async () => {
-  if (navigator.storage?.persist) {
-    try { await navigator.storage.persist() } catch { /* best effort */ }
-  }
-}
+export const requestPersistentStorage = requestPersistentStorageFromBrowser

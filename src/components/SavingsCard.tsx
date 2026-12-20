@@ -24,7 +24,7 @@ export function SavingsCard({ monthKey }: { monthKey: string }) {
   const [potForm, setPotForm] = useState<SavingsPot | 'new' | null>(null)
   const [contrib, setContrib] = useState<{ potId?: string; withdraw?: boolean } | null>(null)
   const [detail, setDetail] = useState<string | null>(null)
-  const setAside = state.pots.reduce((a, p) => a + potMonthTotal(p, monthKey), 0)
+  const setAside = state.pots.reduce((a, p) => a + potMonthTotal(p, monthKey, state.currency), 0)
   const detailPot = state.pots.find((p) => p.id === detail)
 
   const savePot = (pot: SavingsPot) => {
@@ -63,8 +63,8 @@ export function SavingsCard({ monthKey }: { monthKey: string }) {
         <>
           <ul className="divide-y divide-hairline">
             {state.pots.map((p) => {
-              const balance = potBalance(p)
-              const thisMonth = potMonthTotal(p, monthKey)
+              const balance = potBalance(p, state.currency)
+              const thisMonth = potMonthTotal(p, monthKey, state.currency)
               const ratio = p.target ? Math.min(1, balance / p.target) : null
               return (
                 <li key={p.id}>
@@ -106,8 +106,8 @@ export function SavingsCard({ monthKey }: { monthKey: string }) {
           <div className="space-y-4">
             <div className="rounded-2xl p-4 text-center" style={{ background: `${detailPot.color}1f` }}>
               <div className="text-xs text-muted">{t('savings.savedSoFar')}</div>
-              <Money className="text-3xl">{money(potBalance(detailPot))}</Money>
-              {detailPot.target && <div className="text-xs text-muted">{t('savings.pctOf', { pct: Math.round((potBalance(detailPot) / detailPot.target) * 100), target: money(detailPot.target) })}</div>}
+              <Money className="text-3xl">{money(potBalance(detailPot, state.currency))}</Money>
+              {detailPot.target && <div className="text-xs text-muted">{t('savings.pctOf', { pct: Math.round((potBalance(detailPot, state.currency) / detailPot.target) * 100), target: money(detailPot.target) })}</div>}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="tide" onClick={() => setContrib({ potId: detailPot.id })}><Plus size={16} /> {t('savings.setAside')}</Button>
@@ -141,9 +141,10 @@ function PotForm({ initial, onSave, onDelete, onCancel }: { initial?: SavingsPot
   const [icon, setIcon] = useState(initial?.icon ?? '🐷')
   const [color, setColor] = useState(initial?.color ?? CATEGORY_COLORS[2])
   const [target, setTarget] = useState(initial?.target ? String(initial.target) : '')
+  const [isEmergencyFund, setIsEmergencyFund] = useState(initial?.isEmergencyFund ?? false)
   const valid = name.trim().length > 0
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: name.trim(), icon, color, target: parseAmount(target) > 0 ? parseAmount(target) : undefined, contributions: initial?.contributions ?? [] }) }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: name.trim(), icon, color, target: parseAmount(target) > 0 ? parseAmount(target) : undefined, isEmergencyFund: isEmergencyFund || undefined, contributions: initial?.contributions ?? [] }) }} className="space-y-4">
       <div className="flex items-center gap-3">
         <CategoryDot icon={icon} color={color} size="lg" />
         <Field label={t('cat.name')}><Input value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder={t('savings.potName')} /></Field>
@@ -159,6 +160,7 @@ function PotForm({ initial, onSave, onDelete, onCancel }: { initial?: SavingsPot
         </div>
       </Field>
       <Field label={t('savings.target')} hint={t('savings.targetHint')}><AmountInput value={target} onChange={setTarget} /></Field>
+      <label className="flex items-start gap-2 text-sm text-ink/80"><input type="checkbox" checked={isEmergencyFund} onChange={(e) => setIsEmergencyFund(e.target.checked)} className="mt-0.5 size-4 accent-tide-600" /><span>{t('savings.emergencyFund')}</span></label>
       <div className="flex items-center justify-between gap-2 pt-2">
         {onDelete ? <IconButton label={t('savings.deletePot')} className="text-ebb-600" onClick={onDelete}><Trash2 size={18} /></IconButton> : <span />}
         <div className="flex gap-2">

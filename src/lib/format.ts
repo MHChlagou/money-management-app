@@ -1,4 +1,5 @@
 import { getLocale } from './i18n'
+import { isValidAmount } from './money.js'
 
 export const formatMoney = (amount: number, currency: string, opts: { compact?: boolean } = {}) => {
   try {
@@ -43,5 +44,5 @@ export const parseAmount = (raw: string) => {
     t = `${intPart}.${t.slice(decimalIdx + 1)}`
   }
   const n = Number.parseFloat(t)
-  return Number.isFinite(n) ? n : 0
+  return isValidAmount(n) ? n : 0
 }

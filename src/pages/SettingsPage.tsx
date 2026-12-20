@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, Download, FileSpreadsheet, Plus, Trash2, Upload } from 'lucide-react'
 import { AmountInput, Button, Card, CategoryDot, cx, Field, IconButton, Input, Modal, PageHeader, SectionTitle, Segmented, Select } from '../components/ui'
 import { getState, migrate, replaceState, setState, useAppState } from '../lib/store'
+import { createBackup, parseBackupText } from '../lib/backup'
+import { restoreSnapshot } from '../lib/storageRecovery'
+import { readIndexedDbSnapshot } from '../lib/indexedDb.js'
 import { allTransactions } from '../lib/calc'
 import { CATEGORY_COLORS, emptyState, type Category, type Language, type Theme } from '../lib/types'
 import { formatMoneyFit, parseAmount } from '../lib/format'
@@ -29,6 +32,15 @@ export function SettingsPage() {
   const t = useT()
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [indexedSnapshot, setIndexedSnapshot] = useState<{ savedAt: string } | null>(null)
+  const [snapshotLoading, setSnapshotLoading] = useState(false)
+  useEffect(() => {
+    let active = true
+    readIndexedDbSnapshot().then((snapshot) => {
+      if (active) setIndexedSnapshot(snapshot ? { savedAt: snapshot.savedAt } : null)
+    })
+    return () => { active = false }
+  }, [])
   const [editingCat, setEditingCat] = useState<Category | 'new' | null>(null)
   const [salaryDraft, setSalaryDraft] = useState(state.defaultSalary ? String(state.defaultSalary) : '')
   const [nameDraft, setNameDraft] = useState(state.userName ?? '')
@@ -44,17 +56,36 @@ export function SettingsPage() {
     Object.assign(document.createElement('a'), { href: url, download: `reserve-${new Date().toISOString().slice(0, 10)}.${ext}` }).click()
     URL.revokeObjectURL(url)
   }
-  const exportJson = () => download(JSON.stringify(getState(), null, 2), 'application/json', 'json')
+  const exportJson = () => download(JSON.stringify(createBackup(getState(), '2.0.0'), null, 2), 'application/json', 'json')
+  const restoreIndexedDb = async () => {
+    setSnapshotLoading(true)
+    try {
+      const snapshot = await readIndexedDbSnapshot()
+      if (!snapshot) {
+        setIndexedSnapshot(null)
+        setMsg(t('set.indexedUnavailable'))
+        return
+      }
+      setIndexedSnapshot({ savedAt: snapshot.savedAt })
+      if (!(await askConfirm(t('set.indexedRestoreConfirm', { date: new Date(snapshot.savedAt).toLocaleString() }), { confirmLabel: t('confirm.replace'), danger: true }))) return
+      restoreSnapshot(snapshot.state, replaceState)
+      setMsg(t('set.restored'))
+    } catch (e) {
+      setMsg(t('set.importFailed', { error: (e as Error).message }))
+    } finally {
+      setSnapshotLoading(false)
+    }
+  }
+
   const exportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
     const rows = allTransactions(getState())
-    download(['month,date,name,category,type,amount', ...rows.map((r) => [r.month, r.date, r.name, r.category, r.type, r.amount.toFixed(2)].map(esc).join(','))].join('\n'), 'text/csv', 'csv')
+    download(['month,date,name,category,type,amount,account', ...rows.map((r) => [r.month, r.date, r.name, r.category, r.type, r.amount.toFixed(2), r.account ?? ''].map(esc).join(','))].join('\n'), 'text/csv', 'csv')
   }
 
   const importJson = async (file: File) => {
     try {
-      const parsed = JSON.parse(await file.text())
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.recurring) || typeof parsed.months !== 'object') throw new Error(t('set.notBackup'))
+      const parsed = parseBackupText(await file.text())
       if (!(await askConfirm(t('set.replaceConfirm'), { confirmLabel: t('confirm.replace'), danger: true }))) return
       replaceState({ ...migrate(parsed), onboarded: true })
       setMsg(t('set.restored'))
@@ -184,9 +215,13 @@ export function SettingsPage() {
           <Button className="w-full sm:w-auto" onClick={exportJson}><Download size={16} /> {t('set.export')}</Button>
           <Button className="w-full sm:w-auto" variant="secondary" onClick={() => fileRef.current?.click()}><Upload size={16} /> {t('set.import')}</Button>
           <Button className="w-full sm:w-auto" variant="secondary" onClick={exportCsv}><FileSpreadsheet size={16} /> {t('set.csv')}</Button>
+          <Button className="w-full sm:w-auto" variant="secondary" onClick={restoreIndexedDb} disabled={snapshotLoading}>
+            {snapshotLoading ? t('set.indexedChecking') : t('set.indexedRestore')}
+          </Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = '' }} />
         </div>
-        {msg && <p className="mt-3 text-sm text-tide-700 dark:text-tide-300">{msg}</p>}
+        <p className="mt-3 text-xs text-muted">{indexedSnapshot ? t('set.indexedAvailable', { date: new Date(indexedSnapshot.savedAt).toLocaleString() }) : t('set.indexedUnavailable')}</p>
+        {msg && <p className="mt-2 text-sm text-tide-700 dark:text-tide-300">{msg}</p>}
       </Card>
 
       <Card>
@@ -233,10 +268,12 @@ function CategoryForm({ initial, onSave, onDelete, onCancel }: { initial?: Categ
   const [icon, setIcon] = useState(initial?.icon ?? '🏷️')
   const [color, setColor] = useState(initial?.color ?? CATEGORY_COLORS[8])
   const [budget, setBudget] = useState(initial?.budget ? String(initial.budget) : '')
+  const [rollover, setRollover] = useState(initial?.rollover ?? false)
+  const [essential, setEssential] = useState(initial?.essential ?? false)
   const valid = name.trim().length > 0
   const finalName = () => (initial && name.trim() === categoryName(initial.id, initial.name) ? initial.name : name.trim())
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: finalName(), icon, color, budget: parseAmount(budget) > 0 ? parseAmount(budget) : undefined }) }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: finalName(), icon, color, budget: parseAmount(budget) > 0 ? parseAmount(budget) : undefined, rollover: parseAmount(budget) > 0 && rollover ? true : undefined, essential: essential || undefined }) }} className="space-y-4">
       <div className="flex items-center gap-3">
         <CategoryDot icon={icon} color={color} size="lg" />
         <Field label={t('cat.name')}><Input value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder={t('cat.namePlaceholder')} /></Field>
@@ -252,6 +289,8 @@ function CategoryForm({ initial, onSave, onDelete, onCancel }: { initial?: Categ
         </div>
       </Field>
       <Field label={t('cat.budget')} hint={t('cat.budgetHint')}><AmountInput value={budget} onChange={setBudget} /></Field>
+      <label className="flex items-start gap-2 text-sm text-ink/80"><input type="checkbox" checked={rollover} onChange={(e) => setRollover(e.target.checked)} disabled={parseAmount(budget) <= 0} className="mt-0.5 size-4 accent-tide-600" /><span>{t('cat.rollover')}</span></label>
+      <label className="flex items-start gap-2 text-sm text-ink/80"><input type="checkbox" checked={essential} onChange={(e) => setEssential(e.target.checked)} className="mt-0.5 size-4 accent-tide-600" /><span>{t('cat.essential')}</span></label>
       <div className="flex items-center justify-between gap-2 pt-2">
         {onDelete ? <IconButton label={t('cat.delete')} className="text-ebb-600" onClick={onDelete}><Trash2 size={18} /></IconButton> : <span />}
         <div className="flex gap-2">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Field, Input, Modal, Segmented, Select } from './ui'
-import { setState, useAppState } from '../lib/store'
+import { setState, useAppState, useStorageStatus } from '../lib/store'
 import { useT } from '../lib/i18n'
 import type { Language } from '../lib/types'
 
@@ -9,10 +9,12 @@ export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'TND', 'MAD', 'DZD', 'CAD
 /** First-launch sheet: name, language and currency in one go. Skippable; everything is editable later in Settings. */
 export function WelcomeSheet() {
   const state = useAppState()
+  const storageStatus = useStorageStatus()
   const t = useT()
   const [name, setName] = useState('')
   const [currency, setCurrency] = useState(state.currency)
-  if (state.onboarded) return null
+  // Lost data comes first: the recovery banner must not be hidden behind a first-launch sheet.
+  if (state.onboarded || storageStatus === 'recovery' || storageStatus === 'checking') return null
 
   const finish = (withName: boolean) =>
     setState((s) => ({ ...s, onboarded: true, currency, userName: withName && name.trim() ? name.trim() : s.userName }))

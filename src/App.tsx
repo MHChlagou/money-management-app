@@ -5,8 +5,9 @@ import { MonthPage } from './pages/MonthPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { RecurringPage } from './pages/RecurringPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { AccountsPage } from './pages/AccountsPage'
 import { currentMonthKey, shiftMonth } from './lib/months'
-import { getState, requestPersistentStorage, useAppState } from './lib/store'
+import { getState, requestPersistentStorage, useAppState, useStorageStatus } from './lib/store'
 import { applyTheme, watchSystemTheme } from './lib/theme'
 import { useSwipe } from './lib/useSwipe'
 import { useHideOnScroll } from './lib/useHideOnScroll'
@@ -39,7 +40,7 @@ function useShortcuts({ tab, monthKey, setTab, setMonthKey }: { tab: Tab; monthK
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || paletteOpen || document.querySelector('[aria-modal="true"]')) return
       if (e.key === '/') { e.preventDefault(); setPaletteOpen(true) }
       else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openExpenseSheet({ monthKey }) }
-      else if (/^[1-5]$/.test(e.key)) setTab(TABS[Number(e.key) - 1].id)
+      else if (/^[1-6]$/.test(e.key)) setTab(TABS[Number(e.key) - 1].id)
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && MONTH_TABS.includes(tab) && !(e.target instanceof Element && e.target.closest('[role="slider"]'))) {
         setMonthKey(shiftMonth(monthKey, e.key === 'ArrowLeft' ? -1 : 1))
       }
@@ -51,6 +52,7 @@ function useShortcuts({ tab, monthKey, setTab, setMonthKey }: { tab: Tab; monthK
 
 export default function App() {
   const { theme } = useAppState()
+  const storageStatus = useStorageStatus()
   const t = useT()
   const [tab, setTab] = useState<Tab>('month')
   const [monthKey, setMonthKey] = useState(currentMonthKey)
@@ -75,12 +77,18 @@ export default function App() {
 
         <main className="mx-auto w-full min-w-0 max-w-[1180px] flex-1 px-4 pb-36 pt-[calc(0.75rem+env(safe-area-inset-top))] md:px-8 md:pb-14 md:pt-8 xl:px-12" {...swipe}>
           <TopBar onSearch={() => setPaletteOpen(true)} />
+          {storageStatus === 'error' && <div role="alert" className="mb-4 rounded-xl border border-ebb-500/30 bg-ebb-50 px-4 py-3 text-sm text-ebb-800 dark:bg-ebb-400/10 dark:text-ebb-200">{t('storage.saveFailed')}</div>}
+          {storageStatus === 'recovery' && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ebb-500/30 bg-ebb-50 px-4 py-3 text-sm text-ebb-800 dark:bg-ebb-400/10 dark:text-ebb-200">
+            <span>{t('storage.recoveryNeeded')}</span>
+            <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setTab('settings')}>{t('storage.openRecovery')}</button>
+          </div>}
           <InstallBanner />
           {/* Re-keyed per tab: a short fade marks the switch without moving anything. */}
           <div key={tab} className="animate-page-in">
             {tab === 'month' && <MonthPage monthKey={monthKey} onMonthChange={setMonthKey} goTo={setTab} />}
             {tab === 'calendar' && <CalendarPage monthKey={monthKey} onMonthChange={setMonthKey} />}
             {tab === 'recurring' && <RecurringPage />}
+            {tab === 'accounts' && <AccountsPage />}
             {tab === 'insights' && <Suspense fallback={<div className="h-[70vh]" aria-busy="true" />}><InsightsPage monthKey={monthKey} onMonthChange={setMonthKey} /></Suspense>}
             {tab === 'settings' && <SettingsPage />}
           </div>

@@ -10,6 +10,10 @@ export interface Category {
   color: string
   /** Optional monthly budget for this category. */
   budget?: number
+  /** Carry unused monthly budget into the following months of the same calendar year. */
+  rollover?: boolean
+  /** Include spending in the emergency-fund coverage estimate. */
+  essential?: boolean
 }
 
 export interface RecurringItem {
@@ -28,6 +32,12 @@ export interface RecurringItem {
   dayOfMonth?: number
   active: boolean
   note?: string
+  /** Optional amortization details for a credit/loan recurring payment. */
+  loanPrincipal?: number
+  annualRatePct?: number
+  extraPayment?: number
+  /** One-time upfront fees included in the projected total borrowing cost. */
+  loanFee?: number
 }
 
 /** An expense that happens once, in a specific month. */
@@ -72,14 +82,41 @@ export interface SavingsPot {
   color: string
   /** Optional target amount to reach. */
   target?: number
+  /** Include this pot in the emergency-fund reserve. */
+  isEmergencyFund?: boolean
   contributions: Contribution[]
 }
 
 export type Theme = 'system' | 'light' | 'dark'
 export type Language = 'en' | 'fr'
 
+export type AccountType = 'bank' | 'cash' | 'savings' | 'credit'
+
+/** A local account. Balances use the app currency; liabilities are represented as negative values. */
+export interface Account {
+  id: string
+  name: string
+  type: AccountType
+  openingBalance: number
+  createdAt: string
+  archived?: boolean
+}
+
+/** Immutable signed ledger movement. Positive amounts increase an account balance. */
+export interface LedgerTransaction {
+  id: string
+  accountId: string
+  date: string
+  amount: number
+  type: 'income' | 'expense' | 'transfer' | 'adjustment'
+  description: string
+  categoryId?: string
+  transferId?: string
+  createdAt: string
+}
+
 export interface AppState {
-  version: 3
+  version: 4
   currency: string
   /** Target share of income to keep, as a percentage (e.g. 20). */
   savingsGoalPct: number
@@ -95,6 +132,8 @@ export interface AppState {
   recurring: RecurringItem[]
   months: Record<string, MonthRecord>
   pots: SavingsPot[]
+  accounts: Account[]
+  ledger: LedgerTransaction[]
 }
 
 /**
@@ -124,7 +163,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
 export const emptyMonth = (): MonthRecord => ({ extraIncome: 0, overrides: {}, oneOffs: [] })
 
 export const emptyState = (): AppState => ({
-  version: 3,
+  version: 4,
   currency: 'EUR',
   savingsGoalPct: 20,
   defaultSalary: 0,
@@ -135,4 +174,6 @@ export const emptyState = (): AppState => ({
   recurring: [],
   months: {},
   pots: [],
+  accounts: [],
+  ledger: [],
 })

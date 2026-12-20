@@ -11,8 +11,20 @@ import { appliesToMonth, categoryById, creditProgress, monthlyEquivalent, nextCh
 import { showToast } from '../lib/toast'
 import { requestRecurringEdit, useUi } from '../lib/ui'
 import { intervalLabel, kindLabel, useT } from '../lib/i18n'
+import { generateLoanSchedule } from '../lib/loan'
 
 const KIND_ORDER: RecurringKind[] = ['credit', 'bill', 'subscription', 'other']
+
+const loanProjection = (item: RecurringItem, currency: string) => {
+  if (!item.loanPrincipal || item.annualRatePct === undefined) return null
+  try {
+    return generateLoanSchedule({
+      principal: item.loanPrincipal, annualRatePct: item.annualRatePct, monthlyPayment: item.amount,
+      extraPayment: item.extraPayment, upfrontFee: item.loanFee, startMonth: item.startMonth, dayOfMonth: item.dayOfMonth,
+      intervalMonths: item.intervalMonths, currency,
+    })
+  } catch { return null }
+}
 
 export function RecurringPage() {
   const state = useAppState()
@@ -48,10 +60,10 @@ export function RecurringPage() {
 
   const isLive = (r: RecurringItem) => r.active && r.startMonth <= now && (!r.endMonth || r.endMonth >= now)
   const live = state.recurring.filter(isLive)
-  const monthlyEq = live.reduce((a, r) => a + monthlyEquivalent(r), 0)
+  const monthlyEq = live.reduce((a, r) => a + monthlyEquivalent(r, state.currency), 0)
   const q = query.trim().toLowerCase()
   const visible = q ? state.recurring.filter((r) => r.name.toLowerCase().includes(q) || categoryById(state, r.categoryId).name.toLowerCase().includes(q)) : state.recurring
-  const subsEq = live.filter((r) => r.kind === 'subscription').reduce((a, r) => a + monthlyEquivalent(r), 0)
+  const subsEq = live.filter((r) => r.kind === 'subscription').reduce((a, r) => a + monthlyEquivalent(r, state.currency), 0)
   const endingSoon = live.filter((r) => r.endMonth && r.endMonth <= shiftMonth(now, 3)).length
   const next = upcomingPayments(state, 31)[0]
 
@@ -87,13 +99,14 @@ export function RecurringPage() {
           if (items.length === 0) return null
           return (
             <Card key={kind} className="mb-4 break-inside-avoid lg:mb-6">
-              <SectionTitle sub={t('common.aboutPerMonth', { amount: money(items.filter(isLive).reduce((a, r) => a + monthlyEquivalent(r), 0), true) })}>{kindLabel(kind, true)}</SectionTitle>
+              <SectionTitle sub={t('common.aboutPerMonth', { amount: money(items.filter(isLive).reduce((a, r) => a + monthlyEquivalent(r, state.currency), 0), true) })}>{kindLabel(kind, true)}</SectionTitle>
               <ul className="-my-1 divide-y divide-hairline">
                 {items.map((r) => {
                   const c = categoryById(state, r.categoryId)
                   const chargedNow = appliesToMonth(r, now)
                   const next = r.intervalMonths > 1 ? nextCharge(r, now) : null
-                  const credit = kind === 'credit' ? creditProgress(r, now) : null
+                  const credit = kind === 'credit' ? creditProgress(r, now, state.currency) : null
+                  const loan = kind === 'credit' ? loanProjection(r, state.currency) : null
                   return (
                     <li key={r.id} className={cx('py-3', !r.active && 'opacity-55')}>
                       <div className="flex items-center gap-3">
@@ -113,13 +126,16 @@ export function RecurringPage() {
                           </div>
                           <div className="shrink-0 text-right">
                             <Money>{fit(r.amount)}</Money>
-                            {r.intervalMonths > 1 && <div className="whitespace-nowrap text-[11px] text-muted">{t('common.perMonth', { amount: money(monthlyEquivalent(r), true) })}</div>}
+                            {r.intervalMonths > 1 && <div className="whitespace-nowrap text-[11px] text-muted">{t('common.perMonth', { amount: money(monthlyEquivalent(r, state.currency), true) })}</div>}
                           </div>
                         </button>
                         <button onClick={() => toggle(r)} className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-[transform,background-color] duration-150 ease-ui after:absolute after:-inset-1 after:content-[''] hover:bg-sunk hover:text-ink active:scale-[0.92] max-[359px]:hidden" aria-label={r.active ? t('rec.pauseA', { name: r.name }) : t('rec.resumeA', { name: r.name })} title={r.active ? t('rec.pause') : t('rec.resume')}>
                           {r.active ? <Pause size={16} /> : <Play size={16} />}
                         </button>
                       </div>
+                      {loan && (
+                        <p className="ml-13 mt-2 text-[12px] text-muted">{t('rec.loanSummary', { interest: money(loan.totalInterest, true), cost: money(loan.totalCost, true), count: loan.installmentCount, payoff: loan.payoffDate ? formatDay(loan.payoffDate) : '' })}</p>
+                      )}
                       {credit && (
                         <div className="ml-13 mt-2.5 mr-12">
                           <div className="flex flex-wrap justify-between gap-x-3 text-[12px] text-muted">
