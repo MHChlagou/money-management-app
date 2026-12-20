@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, Wallet } from 'lucide-react'
 import { AmountInput, Button, Card, Empty, Field, PageHeader, Pill, Select } from '../components/ui'
 import { accountBalance, appendLedgerTransaction, createTransfer } from '../lib/ledger'
@@ -7,7 +7,7 @@ import { newId } from '../lib/id'
 import { showToast } from '../lib/toast'
 import { setState, useAppState } from '../lib/store'
 import type { AccountType, LedgerTransaction } from '../lib/types'
-import { useT } from '../lib/i18n'
+import { useT, type Key } from '../lib/i18n'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -32,7 +32,7 @@ export function AccountsPage() {
   const currentAccount = activeAccounts.find((account) => account.id === selected) ?? activeAccounts[0]
   const recent = [...state.ledger].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 12)
 
-  const addAccount = (event: React.FormEvent) => {
+  const addAccount = (event: FormEvent) => {
     event.preventDefault()
     const label = name.trim()
     if (!label) return setError(t('accounts.nameRequired'))
@@ -99,7 +99,7 @@ export function AccountsPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sunk"><Wallet size={19} /></span>
-                    <div className="min-w-0"><p className="truncate font-semibold">{account.name}</p><p className="text-xs text-muted">{t(`accounts.type.${account.type}`)}</p></div>
+                    <div className="min-w-0"><p className="truncate font-semibold">{account.name}</p><p className="text-xs text-muted">{t(`accounts.type.${account.type}` as Key)}</p></div>
                   </div>
                   <button className="text-xs text-muted underline underline-offset-4" onClick={() => archive(account.id)}>{t('accounts.archive')}</button>
                 </div>
