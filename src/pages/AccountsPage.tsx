@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, Wallet } from 'lucide-react'
 import { AmountInput, Button, Card, Empty, Field, PageHeader, Pill, Select } from '../components/ui'
 import { accountBalance, appendLedgerTransaction, createTransfer, findDuplicateTransactions, reconcileAccount } from '../lib/ledger'
@@ -70,7 +70,7 @@ export function AccountsPage() {
     } catch (e) { setError((e as Error).message) }
   }
 
-  const previewStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const previewStatement = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
     if (!currentAccount) { setError(t('accounts.createFirst')); return }
