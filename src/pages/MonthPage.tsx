@@ -148,7 +148,7 @@ export function MonthPage({ monthKey, onMonthChange, goTo }: { monthKey: string;
         <StatCard size="lg" className="col-span-2 md:col-span-3 xl:col-span-3" label={t('home.saved')}
           value={<AnimatedMoney value={saved} format={(n) => money(n, true)} />}
           sub={state.pots.length ? t('savings.total', { n: state.pots.length, unit: state.pots.length === 1 ? t('savings.pot1') : t('savings.potN') }) : t('home.noPots')}
-          instrument={state.pots.length > 0 && <PotRings pots={state.pots.map((p) => ({ id: p.id, color: p.color, fraction: p.target ? potBalance(p) / p.target : 1 }))} />} />
+          instrument={state.pots.length > 0 && <PotRings pots={state.pots.map((p) => ({ id: p.id, color: p.color, fraction: p.target ? potBalance(p, state.currency) / p.target : 1 }))} />} />
 
         {/* The month day by day */}
         <section className="col-span-2 overflow-hidden rounded-2xl bg-surface ring-1 ring-hairline md:col-span-6 xl:col-span-8">

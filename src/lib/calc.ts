@@ -45,6 +45,9 @@ export const hasData = (state: AppState, key: string) => {
   return Boolean(m && (m.salary !== undefined || m.extraIncome || m.oneOffs.length || Object.keys(m.overrides).length))
 }
 
+/** First month the user entered anything for; earlier months were never tracked. */
+const firstTrackedMonth = (state: AppState) => Object.keys(state.months).filter((key) => hasData(state, key)).sort()[0]
+
 export const appliesToMonth = (item: RecurringItem, key: string) => {
   if (!item.active || item.startMonth > key || (item.endMonth && item.endMonth < key)) return false
   const interval = item.intervalMonths || 1
@@ -123,13 +126,15 @@ export const byCategory = (state: AppState, key: string): CategoryTotal[] => {
     .sort((a, b) => b.amount - a.amount)
 }
 
-/** Effective budget for a month, including unused allowance carried forward within the same year. */
+/** Effective budget for a month, including unused allowance carried forward within the same year, from the first tracked month. */
 export const budgetAllowance = (state: AppState, category: Category, key: string): number => {
   const base = category.budget ?? 0
   if (!category.rollover || base <= 0) return base
+  const first = firstTrackedMonth(state)
+  if (!first) return base
   const { year, month } = splitKey(key)
   let carry = 0
-  for (const previousKey of monthsOfYear(year).slice(0, month - 1)) {
+  for (const previousKey of monthsOfYear(year).slice(0, month - 1).filter((k) => k >= first)) {
     const allowance = addMoney(base, carry, state.currency)
     const spent = byCategory(state, previousKey).find((entry) => entry.category.id === category.id)?.amount ?? 0
     carry = Math.max(0, subtractMoney(allowance, spent, state.currency))
@@ -190,10 +195,13 @@ export const emergencyFundCoverage = (state: AppState, endMonth: string, lookbac
   const lookback = Number.isFinite(lookbackMonths) ? Math.max(1, Math.min(24, Math.floor(lookbackMonths))) : 3
   const balance = sumMoney(state.pots.filter((pot) => pot.isEmergencyFund).map((pot) => potBalance(pot, state.currency)), state.currency)
   const previousMonths = Array.from({ length: lookback }, (_, index) => shiftMonth(endMonth, -(index + 1)))
-  const essentialSpending = previousMonths.map((key) =>
-    sumMoney(byCategory(state, key).filter((entry) => entry.category.essential).map((entry) => entry.amount), state.currency))
+  const spending = previousMonths.map((key) => byCategory(state, key))
+  // Months before the first recorded expense are not months of zero spending, so they do not lower the average.
+  const trackedMonths = spending.findLastIndex((entries) => entries.length > 0) + 1
+  const essentialSpending = spending.map((entries) =>
+    sumMoney(entries.filter((entry) => entry.category.essential).map((entry) => entry.amount), state.currency))
   const totalEssential = sumMoney(essentialSpending, state.currency)
-  const monthlyEssentialSpend = roundMoney(totalEssential / lookback, state.currency)
+  const monthlyEssentialSpend = trackedMonths > 0 ? roundMoney(totalEssential / trackedMonths, state.currency) : 0
   return {
     balance,
     monthlyEssentialSpend,
@@ -425,7 +433,9 @@ export const allTransactions = (state: AppState, now = new Date()) => {
     rows.push({
       month: entry.date.slice(0, 7), date: entry.date, name: entry.description,
       category: entry.categoryId ? categoryById(state, entry.categoryId).name : entry.type,
-      type: entry.type, amount: entry.amount, account: account?.name ?? '',
+      type: entry.type,
+      // Expenses are positive everywhere in the export; the type column gives the direction.
+      amount: entry.type === 'expense' ? Math.abs(entry.amount) : entry.amount, account: account?.name ?? '',
     })
   })
   for (const key of sorted) {

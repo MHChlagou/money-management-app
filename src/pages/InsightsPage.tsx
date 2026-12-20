@@ -38,7 +38,7 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
   const hasEmergencySetup = state.pots.some((pot) => pot.isEmergencyFund) && state.categories.some((category) => category.essential)
   const points = trend(state, monthKey, 6)
   const year = yearTrend(state, monthKey)
-  const kinds = byKind(resolveLines(state, monthKey))
+  const kinds = byKind(resolveLines(state, monthKey), state.currency)
   const sum = summarize(state, monthKey)
   const ahead = forecast(state, currentMonthKey(), 6)
   const hasHistory = points.some((p) => p.summary.income > 0 || p.summary.expenses > 0)
@@ -214,11 +214,15 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
                 <NetWorthChart points={netWorthPoints} currency={state.currency} />
                 <ul className="mt-2 divide-y divide-hairline text-sm">
                   {netWorthPoints.slice().reverse().map((point) => (
-                    <li key={point.key} className="flex items-center gap-2 py-2">
-                      <span className="min-w-0 flex-1 text-muted">{formatMonth(point.key, 'short')}</span>
-                      <span className="text-right text-muted">{t('ins.assets')} <Money>{money(point.assets, true)}</Money></span>
-                      <span className="text-right text-muted">{t('ins.liabilities')} <Money>{money(point.liabilities, true)}</Money></span>
-                      <span className="min-w-[5rem] text-right font-semibold"><Money>{money(point.netWorth, true)}</Money></span>
+                    <li key={point.key} className="py-2">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-muted">{formatMonth(point.key, 'short')}</span>
+                        <span className="font-semibold"><Money>{money(point.netWorth, true)}</Money></span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-[12px] text-muted">
+                        <span>{t('ins.assets')} <Money>{money(point.assets, true)}</Money></span>
+                        <span>{t('ins.liabilities')} <Money>{money(point.liabilities, true)}</Money></span>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -264,7 +268,7 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
               </div>
               <ul className="space-y-3">
                 {state.pots.map((p) => {
-                  const b = potBalance(p)
+                  const b = potBalance(p, state.currency)
                   return (
                     <li key={p.id}>
                       <div className="flex items-center gap-2.5 text-sm">

@@ -205,7 +205,7 @@ test('transaction export includes ledger movements and their account names', () 
   const rows = allTransactions(state, new Date(2026, 1, 1))
   assert.deepEqual(rows.map((row) => [row.date, row.name, row.type, row.amount, row.account]), [
     ['2026-02-02', 'Salary', 'income', 1200, 'Main bank'],
-    ['2026-02-03', 'Groceries', 'expense', -45.5, 'Main bank'],
+    ['2026-02-03', 'Groceries', 'expense', 45.5, 'Main bank'],
   ])
 })
 
@@ -298,4 +298,19 @@ test('spending pace is deterministic across month boundaries and never returns n
   assert.equal(future.daysLeft, 31)
   assert.equal(future.isCurrent, false)
   assert.equal(future.ahead, null)
+})
+
+test('rollover and emergency averages ignore months before tracking started', () => {
+  const category = { id: 'home', name: 'Home', icon: '🏠', color: '#000000', budget: 100, rollover: true, essential: true }
+  const month = (key, amount) => ({ [key]: { extraIncome: 0, overrides: {}, oneOffs: [{ id: key, name: 'Spend', amount, categoryId: 'home', date: `${key}-10` }] } })
+  const state = baseState({
+    categories: [category], months: { ...month('2026-11', 60), ...month('2026-12', 150) },
+    pots: [{ id: 'p', name: 'Emergency', icon: '🛟', color: '#000000', isEmergencyFund: true, contributions: [{ id: 'c', date: '2026-11-01', amount: 60 }] }],
+  })
+  assert.equal(budgetAllowance(state, category, '2026-11'), 100)
+  assert.equal(budgetAllowance(state, category, '2026-12'), 140)
+  assert.equal(budgetAllowance(baseState({ categories: [category] }), category, '2026-12'), 100)
+  const coverage = emergencyFundCoverage(state, '2026-12')
+  assert.equal(coverage.monthlyEssentialSpend, 60)
+  assert.equal(coverage.coverageMonths, 1)
 })

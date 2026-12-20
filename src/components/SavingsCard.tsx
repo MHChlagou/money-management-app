@@ -24,7 +24,7 @@ export function SavingsCard({ monthKey }: { monthKey: string }) {
   const [potForm, setPotForm] = useState<SavingsPot | 'new' | null>(null)
   const [contrib, setContrib] = useState<{ potId?: string; withdraw?: boolean } | null>(null)
   const [detail, setDetail] = useState<string | null>(null)
-  const setAside = state.pots.reduce((a, p) => a + potMonthTotal(p, monthKey), 0)
+  const setAside = state.pots.reduce((a, p) => a + potMonthTotal(p, monthKey, state.currency), 0)
   const detailPot = state.pots.find((p) => p.id === detail)
 
   const savePot = (pot: SavingsPot) => {
@@ -63,8 +63,8 @@ export function SavingsCard({ monthKey }: { monthKey: string }) {
         <>
           <ul className="divide-y divide-hairline">
             {state.pots.map((p) => {
-              const balance = potBalance(p)
-              const thisMonth = potMonthTotal(p, monthKey)
+              const balance = potBalance(p, state.currency)
+              const thisMonth = potMonthTotal(p, monthKey, state.currency)
               const ratio = p.target ? Math.min(1, balance / p.target) : null
               return (
                 <li key={p.id}>
@@ -106,8 +106,8 @@ export function SavingsCard({ monthKey }: { monthKey: string }) {
           <div className="space-y-4">
             <div className="rounded-2xl p-4 text-center" style={{ background: `${detailPot.color}1f` }}>
               <div className="text-xs text-muted">{t('savings.savedSoFar')}</div>
-              <Money className="text-3xl">{money(potBalance(detailPot))}</Money>
-              {detailPot.target && <div className="text-xs text-muted">{t('savings.pctOf', { pct: Math.round((potBalance(detailPot) / detailPot.target) * 100), target: money(detailPot.target) })}</div>}
+              <Money className="text-3xl">{money(potBalance(detailPot, state.currency))}</Money>
+              {detailPot.target && <div className="text-xs text-muted">{t('savings.pctOf', { pct: Math.round((potBalance(detailPot, state.currency) / detailPot.target) * 100), target: money(detailPot.target) })}</div>}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="tide" onClick={() => setContrib({ potId: detailPot.id })}><Plus size={16} /> {t('savings.setAside')}</Button>
