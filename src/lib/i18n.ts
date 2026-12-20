@@ -94,7 +94,7 @@ const en = {
   'oneoff.what': 'What', 'oneoff.placeholder': 'Groceries, dentist, gift…', 'oneoff.amount': 'Amount', 'oneoff.date': 'Date', 'oneoff.category': 'Category', 'oneoff.deleteA': 'Delete {name}',
   'note.title': 'Note', 'note.placeholder': 'Anything to remember for this month',
   // savings
-  'savings.title': 'Savings', 'savings.setAsideMonth': '{amount} set aside this month', 'savings.setAside': 'Set aside', 'savings.takeOut': 'Take out',
+  'savings.emergencyFund': 'Include this pot in emergency fund reserves', 'savings.title': 'Savings', 'savings.setAsideMonth': '{amount} set aside this month', 'savings.setAside': 'Set aside', 'savings.takeOut': 'Take out',
   'savings.empty': 'Track what you set aside: an emergency fund, a holiday, a new laptop.', 'savings.createPot': 'Create a pot', 'savings.newPot': 'New pot', 'savings.editPot': 'Edit pot',
   'savings.targetReached': 'Target reached', 'savings.thisMonth': '{amount} this month', 'savings.nothingMonth': 'Nothing this month', 'savings.toGo': '{amount} to go of {target}',
   'savings.savedSoFar': 'Saved so far', 'savings.pctOf': '{pct}% of {target}', 'savings.noEntries': 'No entries yet.', 'savings.removeEntry': 'Remove entry',
@@ -122,6 +122,7 @@ const en = {
   'form.dayPlaceholder': 'e.g. 5', 'form.category': 'Category', 'form.firstCharge': 'First charge', 'form.fromMonth': 'From month', 'form.untilMonth': 'Until month', 'form.inclusive': 'Inclusive', 'form.openEnded': 'Off = open-ended',
   'form.hasEnd': 'Has end month', 'form.notePlaceholder': 'Contract ends, cancel before…',
   // insights
+  'ins.emergencyTitle': 'Emergency fund coverage', 'ins.emergencySub': 'Based on the previous three completed months of essential spending.', 'ins.coverage': 'Months covered', 'ins.coverageMonths': '{n} months', 'ins.emergencyBalance': 'Emergency reserve', 'ins.essentialMonthly': 'Average essential spending / month', 'ins.emergencyMissing': 'Mark an essential category and designate a savings pot as your emergency fund to see coverage.',
   'ins.whereToLook': 'Where to look', 'ins.budgets': 'Budgets', 'ins.budgetsSub': 'Set per category in Settings', 'ins.of': 'of', 'ins.over': '{amount} over', 'ins.left': '{amount} left',
   'ins.byCategory': 'By category', 'ins.byCategorySub': 'Change compared with last month', 'ins.noExpenses': 'No expenses this month.', 'ins.ofSpending': '{pct} of spending', 'ins.new': 'new',
   'ins.overTime': 'Over time', 'ins.sixMonths': '6 months', 'ins.fillIn': 'Fill in a few months to see the trend.',
@@ -156,7 +157,7 @@ const en = {
   'set.exampleReset': 'Example data and reset', 'set.loadExample': 'Load example data', 'set.exampleConfirm': 'Replace current data with example data?', 'set.deleteAll': 'Delete all data',
   'set.deleteConfirm': 'Delete ALL data on this device? Export a backup first if you want to keep it.', 'set.footer': 'Reserve. Works offline, no account, no cloud.',
   'cat.new': 'New category', 'cat.edit': 'Edit category', 'cat.name': 'Name', 'cat.namePlaceholder': 'Kids, Pets, Coffee…', 'cat.icon': 'Icon', 'cat.colour': 'Colour', 'cat.iconA': 'Icon {icon}', 'cat.colourA': 'Colour {colour}',
-  'cat.rollover': 'Carry unused budget into following months (resets each January)', 'cat.budget': 'Monthly budget (optional)', 'cat.budgetHint': "You'll be warned on the Month and Insights screens when you pass it", 'cat.delete': 'Delete category',
+  'cat.essential': 'Include in essential spending for emergency fund estimates', 'cat.rollover': 'Carry unused budget into following months (resets each January)', 'cat.budget': 'Monthly budget (optional)', 'cat.budgetHint': "You'll be warned on the Month and Insights screens when you pass it", 'cat.delete': 'Delete category',
   'cat.deleteConfirm': '{n} expense(s) use "{name}". They will be moved to "Other". Continue?',
   // default category names
   'cat.housing': 'Housing', 'cat.utilities': 'Utilities', 'cat.groceries': 'Groceries', 'cat.transport': 'Transport', 'cat.insurance': 'Insurance', 'cat.loans': 'Loans',
@@ -239,7 +240,7 @@ const fr: Record<Key, string> = {
   'oneoff.title': 'Dépenses ponctuelles', 'oneoff.empty': 'Notez les achats non récurrents : courses, réparation, cadeau.', 'oneoff.add': 'Ajouter une dépense', 'oneoff.edit': 'Modifier la dépense',
   'oneoff.what': 'Quoi', 'oneoff.placeholder': 'Courses, dentiste, cadeau…', 'oneoff.amount': 'Montant', 'oneoff.date': 'Date', 'oneoff.category': 'Catégorie', 'oneoff.deleteA': 'Supprimer {name}',
   'note.title': 'Note', 'note.placeholder': 'Quelque chose à retenir pour ce mois',
-  'savings.title': 'Épargne', 'savings.setAsideMonth': '{amount} mis de côté ce mois-ci', 'savings.setAside': 'Mettre de côté', 'savings.takeOut': 'Retirer',
+  'savings.emergencyFund': 'Inclure cette cagnotte dans le fonds d’urgence', 'savings.title': 'Épargne', 'savings.setAsideMonth': '{amount} mis de côté ce mois-ci', 'savings.setAside': 'Mettre de côté', 'savings.takeOut': 'Retirer',
   'savings.empty': 'Suivez ce que vous mettez de côté : fonds d’urgence, vacances, nouvel ordinateur.', 'savings.createPot': 'Créer une cagnotte', 'savings.newPot': 'Nouvelle cagnotte', 'savings.editPot': 'Modifier la cagnotte',
   'savings.targetReached': 'Objectif atteint', 'savings.thisMonth': '{amount} ce mois-ci', 'savings.nothingMonth': 'Rien ce mois-ci', 'savings.toGo': 'reste {amount} sur {target}',
   'savings.savedSoFar': 'Épargné jusqu’ici', 'savings.pctOf': '{pct} % de {target}', 'savings.noEntries': 'Aucune entrée pour l’instant.', 'savings.removeEntry': 'Supprimer l’entrée',
@@ -295,7 +296,7 @@ const fr: Record<Key, string> = {
   'set.exampleReset': 'Données d’exemple et réinitialisation', 'set.loadExample': 'Charger des données d’exemple', 'set.exampleConfirm': 'Remplacer les données actuelles par les données d’exemple ?', 'set.deleteAll': 'Tout supprimer',
   'set.deleteConfirm': 'Supprimer TOUTES les données de cet appareil ? Exportez d’abord une sauvegarde si vous voulez les garder.', 'set.footer': 'Reserve. Fonctionne hors ligne, sans compte, sans cloud.',
   'cat.new': 'Nouvelle catégorie', 'cat.edit': 'Modifier la catégorie', 'cat.name': 'Nom', 'cat.namePlaceholder': 'Enfants, Animaux, Café…', 'cat.icon': 'Icône', 'cat.colour': 'Couleur', 'cat.iconA': 'Icône {icon}', 'cat.colourA': 'Couleur {colour}',
-  'cat.rollover': 'Reporter le budget non dépensé aux mois suivants (réinitialisé en janvier)', 'cat.budget': 'Budget mensuel (facultatif)', 'cat.budgetHint': 'Vous serez prévenu sur les écrans Mois et Analyse en cas de dépassement', 'cat.delete': 'Supprimer la catégorie',
+  'cat.essential': 'Inclure dans les dépenses essentielles pour estimer le fonds d’urgence', 'cat.rollover': 'Reporter le budget non dépensé aux mois suivants (réinitialisé en janvier)', 'cat.budget': 'Budget mensuel (facultatif)', 'cat.budgetHint': 'Vous serez prévenu sur les écrans Mois et Analyse en cas de dépassement', 'cat.delete': 'Supprimer la catégorie',
   'cat.deleteConfirm': '{n} dépense(s) utilisent « {name} ». Elles seront déplacées vers « Autre ». Continuer ?',
   'cat.housing': 'Logement', 'cat.utilities': 'Énergie et télécom', 'cat.groceries': 'Courses', 'cat.transport': 'Transport', 'cat.insurance': 'Assurances', 'cat.loans': 'Crédits',
   'cat.entertainment': 'Loisirs', 'cat.health': 'Santé', 'cat.restaurants': 'Restaurants', 'cat.shopping': 'Shopping', 'cat.travel': 'Voyages', 'cat.other': 'Autre', 'cat.savings': 'Épargne',
