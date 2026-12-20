@@ -80,7 +80,6 @@ try {
 
   await send('Page.enable')
   await send('Runtime.enable')
-  await send('Storage.enable')
   await send('Storage.overrideQuotaForOrigin', { origin: 'http://127.0.0.1:4175', quotaSize: 1024 })
   await send('Page.navigate', { url })
 
