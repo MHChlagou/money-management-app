@@ -21,7 +21,7 @@ calcSource = calcSource
   .replace("from './i18n'", `from '${i18nUrl}'`)
   .replace("from './format'", `from '${formatUrl}'`)
   .replace("from './money.js'", `from '${moneyUrl}'`)
-const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance, allTransactions, budgetAllowance, budgetStatus, emergencyFundCoverage } = await import(dataUrl(calcSource))
+const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance, allTransactions, budgetAllowance, budgetStatus, emergencyFundCoverage, annualBudgetStatus } = await import(dataUrl(calcSource))
 
 const baseState = (overrides = {}) => ({
   version: 3, currency: 'EUR', savingsGoalPct: 20, defaultSalary: 3000, theme: 'dark', language: 'en',
@@ -221,4 +221,38 @@ test('monthly summary reconciles income, expenses and net savings movements', ()
   assert.equal(summary.kept, 2850)
   assert.equal(summary.setAside, 300)
   assert.equal(summary.remaining, 2550)
+})
+
+
+test('annual budget status reports year-to-date spend and full-year projection', () => {
+  const category = { id: 'home', name: 'Home', icon: '🏠', color: '#000000', budget: 100 }
+  const state = baseState({
+    categories: [category],
+    months: {
+      '2026-01': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'jan', name: 'Rent', amount: 80, categoryId: 'home', date: '2026-01-10' }] },
+      '2026-02': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'feb', name: 'Rent', amount: 120, categoryId: 'home', date: '2026-02-10' }] },
+      '2026-03': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'mar', name: 'Rent', amount: 100, categoryId: 'home', date: '2026-03-10' }] },
+    },
+  })
+  const result = annualBudgetStatus(state, 2026, 3)[0]
+  assert.equal(result.annualBudget, 1200)
+  assert.equal(result.budgetToDate, 300)
+  assert.equal(result.spentToDate, 300)
+  assert.equal(result.projectedAnnualSpend, 1200)
+  assert.equal(result.projectedVariance, 0)
+  assert.equal(result.monthsElapsed, 3)
+})
+
+test('annual budget projection respects rollover allowances and caps elapsed months', async () => {
+  const category = { id: 'home', name: 'Home', icon: '🏠', color: '#000000', budget: 100, rollover: true }
+  const state = baseState({
+    categories: [category],
+    months: { '2026-01': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'jan', name: 'Rent', amount: 50, categoryId: 'home', date: '2026-01-10' }] } },
+  })
+  const result = annualBudgetStatus(state, 2026, 99)[0]
+  assert.equal(result.monthsElapsed, 12)
+  assert.equal(result.budgetToDate, 1250)
+  assert.equal(result.annualBudget, 1250)
+  assert.equal(result.spentToDate, 50)
+  assert.equal(result.projectedAnnualSpend, 50)
 })
