@@ -21,12 +21,12 @@ calcSource = calcSource
   .replace("from './i18n'", `from '${i18nUrl}'`)
   .replace("from './format'", `from '${formatUrl}'`)
   .replace("from './money.js'", `from '${moneyUrl}'`)
-const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance } = await import(dataUrl(calcSource))
+const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance, allTransactions } = await import(dataUrl(calcSource))
 
 const baseState = (overrides = {}) => ({
   version: 3, currency: 'EUR', savingsGoalPct: 20, defaultSalary: 3000, theme: 'dark', language: 'en',
   onboarded: true, categories: [{ id: 'home', name: 'Home', icon: '🏠', color: '#000000' }],
-  recurring: [], months: {}, pots: [], ...overrides,
+  recurring: [], months: {}, pots: [], accounts: [], ledger: [], ...overrides,
 })
 const recurring = (overrides = {}) => ({
   id: 'r1', name: 'Rent', amount: 900, kind: 'bill', categoryId: 'home',
@@ -139,6 +139,21 @@ test('next charge respects paused items, anchored intervals and inclusive end mo
   assert.equal(nextCharge(item, '2026-05'), '2026-07')
   assert.equal(nextCharge(item, '2026-08'), null)
   assert.equal(nextCharge({ ...item, active: false }, '2026-01'), null)
+})
+
+test('transaction export includes ledger movements and their account names', () => {
+  const state = baseState({
+    accounts: [{ id: 'bank', name: 'Main bank', type: 'bank', openingBalance: 100, createdAt: '2026-01-01T00:00:00.000Z' }],
+    ledger: [
+      { id: 'tx1', accountId: 'bank', date: '2026-02-02', amount: 1200, type: 'income', description: 'Salary', createdAt: '2026-02-02T08:00:00.000Z' },
+      { id: 'tx2', accountId: 'bank', date: '2026-02-03', amount: -45.5, type: 'expense', description: 'Groceries', categoryId: 'home', createdAt: '2026-02-03T08:00:00.000Z' },
+    ],
+  })
+  const rows = allTransactions(state, new Date(2026, 1, 1))
+  assert.deepEqual(rows.map((row) => [row.date, row.name, row.type, row.amount, row.account]), [
+    ['2026-02-02', 'Salary', 'income', 1200, 'Main bank'],
+    ['2026-02-03', 'Groceries', 'expense', -45.5, 'Main bank'],
+  ])
 })
 
 test('monthly summary reconciles income, expenses and net savings movements', () => {
