@@ -27,11 +27,12 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Internal transfers are deferred to the ledger milestone because the current model has no account-to-account transfer records.
 - Inject a clock into date-dependent calculation functions (completed).
 
-### 3.1 — Ledger and accounts
-- Introduce immutable transaction records and account balances.
-- Represent internal transfers as paired ledger entries, never income or expenses.
-- Preserve existing monthly recurring budgets as a planning layer.
-- Add reconciliation and duplicate detection for imported statements.
+### 3.1 — Ledger and accounts (foundation in progress)
+- Added v4 account and signed ledger transaction types with a backward-compatible v3 migration.
+- Added pure append-only transaction helpers, currency-aware account balances, and paired internal transfers.
+- Added tests for account balances, transaction validation, transfer atomicity, and zero-net transfer behavior.
+- Next: connect the ledger model to account-management and transaction-entry screens; preserve monthly recurring budgets as a planning layer.
+- Later: statement reconciliation and duplicate detection.
 
 ### 3.2 — IndexedDB
 - Implement IndexedDB repository behind the current store interface.
