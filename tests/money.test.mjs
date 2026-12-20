@@ -17,6 +17,12 @@ test('subtracts and rounds at the currency precision', () => {
   assert.equal(roundMoney(1.005, 'EUR'), 1.01)
 })
 
+test('supports three-decimal currencies and symmetric negative rounding', () => {
+  assert.equal(toMinorUnits(12.345, 'KWD'), 12345)
+  assert.equal(fromMinorUnits(12345, 'KWD'), 12.345)
+  assert.equal(roundMoney(-1.005, 'EUR'), -1.01)
+})
+
 test('supports zero-decimal currencies', () => {
   assert.equal(toMinorUnits(1250, 'JPY'), 1250)
   assert.equal(addMoney(100, 25, 'JPY'), 125)
@@ -24,6 +30,7 @@ test('supports zero-decimal currencies', () => {
 
 test('rejects invalid values and unsafe totals', () => {
   assert.throws(() => toMinorUnits(Number.NaN), /finite/)
+  assert.throws(() => toMinorUnits(Number.MAX_VALUE), /safe integer/)
   assert.throws(() => fromMinorUnits(1.5), /safe integer/)
   assert.throws(() => sumMoney([Number.MAX_SAFE_INTEGER, 1]), /safe integer/)
 })
