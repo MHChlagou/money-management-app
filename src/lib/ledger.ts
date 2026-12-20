@@ -128,3 +128,44 @@ export const accountOverview = (accounts: Account[], ledger: LedgerTransaction[]
   const liabilities = sumMoney(balances.filter((balance) => balance < 0).map((balance) => Math.abs(balance)), currency)
   return { assets, liabilities, netWorth: roundMoney(assets - liabilities, currency), accountCount: accounts.length }
 }
+
+
+export interface NetWorthPoint {
+  key: string
+  assets: number
+  liabilities: number
+  netWorth: number
+  accountCount: number
+}
+
+/**
+ * Historical net worth at each month end. Opening balances begin on account creation;
+ * ledger movements are included only through the requested month end.
+ */
+export const netWorthTrend = (
+  accounts: Account[],
+  ledger: LedgerTransaction[],
+  endMonth: string,
+  count = 6,
+  currency = 'EUR',
+): NetWorthPoint[] => {
+  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(endMonth) || !Number.isInteger(count) || count < 1 || count > 120) return []
+  const [endYear, endMonthNumber] = endMonth.split('-').map(Number)
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(endYear, endMonthNumber - count + index, 1)
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
+    const endDate = `${key}-${String(lastDay).padStart(2, '0')}`
+    const balances = accounts.flatMap((account) => {
+      const createdDate = account.createdAt.slice(0, 10)
+      if (!validDate(createdDate) || createdDate > endDate) return []
+      const movements = ledger
+        .filter((entry) => entry.accountId === account.id && entry.date >= createdDate && entry.date <= endDate)
+        .map((entry) => entry.amount)
+      return [addMoney(account.openingBalance, sumMoney(movements, currency), currency)]
+    })
+    const assets = sumMoney(balances.filter((balance) => balance > 0), currency)
+    const liabilities = sumMoney(balances.filter((balance) => balance < 0).map((balance) => Math.abs(balance)), currency)
+    return { key, assets, liabilities, netWorth: roundMoney(assets - liabilities, currency), accountCount: balances.length }
+  })
+}
