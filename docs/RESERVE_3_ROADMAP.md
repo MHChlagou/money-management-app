@@ -64,6 +64,10 @@ The current localStorage store also remains the active persistence layer. Indexe
 - [x] Add migration purity and v4 idempotence regression tests.
 - [x] Validate migrated localStorage data before mirroring so malformed records cannot replace a known-good recovery snapshot.
 - [x] Add a native Chromium IndexedDB integration job covering schema upgrade, write/read verification, fresh-connection recovery reads, and deleted-database recovery behavior.
+- [x] Add deterministic localStorage quota/access/serialization failure tests and persistent-storage grant/denial coverage.
+- [x] Verify the GitHub Pages production artifact: repository base paths, manifest scope/start URL, icon files, service-worker app shell, and precached JS/CSS bundles.
+- [x] Add representative v1-v3 backup import/migration/export round trips and an end-to-end invalid-ledger recovery rollback test.
+- [ ] Verify a production-built GitHub Pages PWA can reload its app shell offline in native Chromium.
 - [ ] Validate browser-specific storage eviction/quota behavior across supported browsers.
 - [ ] Switch the active adapter only after full migration and rollback tests pass.
 - Keep export/import available as the recovery path; do not add a server dependency.
