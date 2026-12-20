@@ -70,13 +70,13 @@ export function Sidebar({ tab, onTab, onAdd, onSearch }: { tab: Tab; onTab: (t: 
 export function BottomBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   const t = useT()
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface/90 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl md:hidden" aria-label={t('nav.menu')}>
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface/90 px-2 max-[359px]:px-1 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl md:hidden" aria-label={t('nav.menu')}>
       <div className="mx-auto flex max-w-md">
         {TABS.map(({ id, label, Icon }) => {
           const active = tab === id
           return (
             <button key={id} onClick={() => onTab(id)} aria-current={active ? 'page' : undefined}
-              className={cx('relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl pb-1 pt-1.5 text-[10.5px] font-semibold transition-colors duration-150', active ? 'text-ink' : 'text-muted')}>
+              className={cx('relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl pb-1 pt-1.5 text-[10.5px] max-[359px]:text-[9px] max-[359px]:tracking-[-0.02em] font-semibold transition-colors duration-150', active ? 'text-ink' : 'text-muted')}>
               {active && <motion.span layoutId="dock-active" transition={SPRING_SOFT} className="absolute inset-x-1.5 top-0 h-[34px] rounded-full bg-surface ring-1 ring-hairline dark:bg-tide-300/12 dark:ring-0" aria-hidden />}
               <Icon size={21} strokeWidth={active ? 2.3 : 1.9} className="relative" />
               <span className="relative w-full truncate text-center">{t(label)}</span>
