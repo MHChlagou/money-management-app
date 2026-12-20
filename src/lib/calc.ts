@@ -163,14 +163,19 @@ export interface AnnualBudgetTotal {
   monthsElapsed: number
 }
 
-/** Year-to-date category budgets and a straight-line full-year spending projection. */
+/** Category budgets to date and a straight-line full-year projection, both counted from the first tracked month of the year. */
 export const annualBudgetStatus = (state: AppState, year: number, throughMonth = 12): AnnualBudgetTotal[] => {
-  const elapsed = Number.isFinite(throughMonth) ? Math.max(1, Math.min(12, Math.floor(throughMonth))) : 12
-  const keys = monthsOfYear(year)
+  const lastMonth = Number.isFinite(throughMonth) ? Math.max(1, Math.min(12, Math.floor(throughMonth))) : 12
+  const keysToDate = monthsOfYear(year).slice(0, lastMonth)
+  const first = firstTrackedMonth(state)
+  const tracked = first ? keysToDate.filter((key) => key >= first) : []
+  // Nothing typed in yet for this period: recurring costs alone still give a useful projection.
+  const keys = tracked.length > 0 ? tracked : keysToDate
+  const elapsed = keys.length
   return state.categories
     .filter((category) => (category.budget ?? 0) > 0)
     .map((category) => {
-      const spent = keys.slice(0, elapsed).map((key) =>
+      const spent = keys.map((key) =>
         byCategory(state, key).find((entry) => entry.category.id === category.id)?.amount ?? 0)
       // Rollover changes the current month's available allowance, not the annual allocation.
       const annualBudget = roundMoney((category.budget ?? 0) * 12, state.currency)

@@ -314,3 +314,17 @@ test('rollover and emergency averages ignore months before tracking started', ()
   assert.equal(coverage.monthlyEssentialSpend, 60)
   assert.equal(coverage.coverageMonths, 1)
 })
+
+test('annual projection starts at the first tracked month', () => {
+  const category = { id: 'home', name: 'Home', icon: '🏠', color: '#000000', budget: 100 }
+  const spend = (key, amount) => ({ [key]: { extraIncome: 0, overrides: {}, oneOffs: [{ id: key, name: 'Spend', amount, categoryId: 'home', date: `${key}-10` }] } })
+  const state = baseState({ categories: [category], months: { ...spend('2026-11', 90), ...spend('2026-12', 150) } })
+  const result = annualBudgetStatus(state, 2026, 12)[0]
+  assert.deepEqual([result.monthsElapsed, result.budgetToDate, result.spentToDate], [2, 200, 240])
+  assert.deepEqual([result.annualBudget, result.projectedAnnualSpend, result.projectedVariance], [1200, 1440, 240])
+  const nextYear = annualBudgetStatus(state, 2027, 3)[0]
+  assert.equal(nextYear.monthsElapsed, 3)
+
+  const recurringOnly = annualBudgetStatus(baseState({ categories: [category], recurring: [recurring({ amount: 80 })] }), 2026, 6)[0]
+  assert.deepEqual([recurringOnly.monthsElapsed, recurringOnly.projectedAnnualSpend], [6, 960])
+})
