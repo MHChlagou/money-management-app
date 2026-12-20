@@ -22,7 +22,7 @@ test('GitHub Pages HTML uses the repository base path for every local asset', ()
   assert.match(html, /<div id="root"><\/div>/)
 })
 
-test('PWA manifest is scoped to the GitHub Pages deployment path', () => {
+test('PWA manifest is scoped to the GitHub Pages deployment path', async () => {
   assert.equal(manifest.start_url, base)
   assert.equal(manifest.scope, base)
   assert.equal(manifest.display, 'standalone')
