@@ -77,21 +77,28 @@ class FakeTransaction {
   }
 }
 
-const fakeIndexedDb = ({ failWrite = false } = {}) => {
+const fakeIndexedDb = ({ failWrite = false, blocked = false } = {}) => {
   const records = new Map()
   const db = {
+    closed: false,
     objectStoreNames: { contains: () => true },
     transaction: () => new FakeTransaction(records, failWrite),
-    close() {},
+    close() { this.closed = true },
   }
   return {
     open() {
       const request = new FakeRequest()
       request.result = db
-      queueMicrotask(() => request.onsuccess?.())
+      queueMicrotask(() => {
+        if (blocked) {
+          request.onblocked?.()
+          queueMicrotask(() => request.onsuccess?.())
+        } else request.onsuccess?.()
+      })
       return request
     },
     records,
+    db,
   }
 }
 
@@ -129,4 +136,17 @@ test('does not report success when the IndexedDB write transaction is interrupte
   const factory = fakeIndexedDb({ failWrite: true })
   assert.equal(await mirrorStateToIndexedDB(state, factory), false)
   assert.equal(factory.records.has('app-state'), false)
+})
+
+
+test('closes a late IndexedDB connection after a blocked upgrade request', async () => {
+  const factory = fakeIndexedDb({ blocked: true })
+  assert.equal(await mirrorStateToIndexedDB(state, factory), false)
+  assert.equal(factory.db.closed, true)
+})
+
+test('registers a version-change handler to release the database for future upgrades', async () => {
+  const factory = fakeIndexedDb()
+  assert.equal(await mirrorStateToIndexedDB(state, factory), true)
+  assert.equal(typeof factory.db.onversionchange, 'function')
 })
