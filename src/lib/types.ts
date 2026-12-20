@@ -10,6 +10,8 @@ export interface Category {
   color: string
   /** Optional monthly budget for this category. */
   budget?: number
+  /** Carry unused monthly budget into the following months of the same calendar year. */
+  rollover?: boolean
 }
 
 export interface RecurringItem {
