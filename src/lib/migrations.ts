@@ -7,8 +7,9 @@ export const migrate = (input: unknown): AppState => {
   const raw = (input ?? {}) as Record<string, unknown>
   const base = emptyState()
   const version = typeof raw.version === 'number' ? raw.version : 0
+  // Migration must be pure: never append inferred legacy categories to the caller's object.
   const categories: Category[] = Array.isArray(raw.categories) && raw.categories.length
-    ? (raw.categories as Category[])
+    ? (raw.categories as Category[]).map((category) => ({ ...category }))
     : DEFAULT_CATEGORIES.map((c) => ({ ...c }))
   const ensureCategory = (name: unknown): string => {
     const label = typeof name === 'string' && name.trim() ? name.trim() : 'Other'
