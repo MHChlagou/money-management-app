@@ -47,7 +47,8 @@ The current localStorage store also remains the active persistence layer. Indexe
 ### 3.3 — Planning and analytics (foundation in progress)
 - Added a live net-worth summary across account assets and liabilities.
 - Manual ledger movements can be categorized for later spending analysis.
-- Next: annual budgets, rollover rules, emergency-fund coverage, and scenario projections.
+- Added optional monthly category-budget rollover, with deficit protection and a January reset.
+- Next: annual budgets, emergency-fund coverage, and scenario projections.
 - Model loans with principal, interest rate, payment schedule, fees, and early repayment.
 - Keep calculations deterministic and explainable.
 
