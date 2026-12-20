@@ -8,6 +8,15 @@ import { DEFAULT_CATEGORIES, emptyMonth, emptyState, type AppState, type Categor
  */
 const STORAGE_KEY = 'monthly-money:v1'
 
+export type StorageStatus = 'saved' | 'error'
+let storageStatus: StorageStatus = 'saved'
+const storageStatusListeners = new Set<() => void>()
+const setStorageStatus = (next: StorageStatus) => {
+  if (storageStatus === next) return
+  storageStatus = next
+  storageStatusListeners.forEach((listener) => listener())
+}
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'other'
 
 /** Upgrades any older saved shape to the current one. Safe to run on current data too. */
@@ -86,8 +95,10 @@ const listeners = new Set<() => void>()
 const persist = () => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    setStorageStatus('saved')
   } catch (err) {
     console.error('Could not persist state', err)
+    setStorageStatus('error')
   }
 }
 
@@ -124,6 +135,29 @@ export const saveOneOff = (e: OneOffExpense, previousMonthKey?: string) => {
 export const deleteOneOff = (e: OneOffExpense) =>
   updateMonth(e.date.slice(0, 7), (m) => ({ ...m, oneOffs: m.oneOffs.filter((x) => x.id !== e.id) }))
 
+const subscribeStorageStatus = (listener: () => void) => {
+  storageStatusListeners.add(listener)
+  return () => storageStatusListeners.delete(listener)
+}
+
+export const getStorageStatus = () => storageStatus
+export const useStorageStatus = () => useSyncExternalStore(subscribeStorageStatus, getStorageStatus, getStorageStatus)
+
+// A storage event fires in every other same-origin tab, never in the tab that made the write.
+// Last successful write wins; incoming data is migrated before it reaches React subscribers.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY || event.newValue === null) return
+    try {
+      state = migrate(JSON.parse(event.newValue))
+      setStorageStatus('saved')
+      listeners.forEach((listener) => listener())
+    } catch (err) {
+      console.error('Could not apply storage update from another tab', err)
+    }
+  })
+}
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -133,7 +167,7 @@ export const useAppState = () => useSyncExternalStore(subscribe, getState, getSt
 
 /** Ask the browser to keep this origin's storage from being evicted under storage pressure. */
 export const requestPersistentStorage = async () => {
-  if (navigator.storage?.persist) {
+  if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
     try { await navigator.storage.persist() } catch { /* best effort */ }
   }
 }
