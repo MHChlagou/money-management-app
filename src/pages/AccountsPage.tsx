@@ -8,7 +8,7 @@ import { newId } from '../lib/id'
 import { showToast } from '../lib/toast'
 import { setState, useAppState } from '../lib/store'
 import type { AccountType, LedgerTransaction } from '../lib/types'
-import { useT, type Key } from '../lib/i18n'
+import { categoryName, useT, type Key } from '../lib/i18n'
 
 const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 
@@ -20,6 +20,7 @@ export function AccountsPage() {
   const [opening, setOpening] = useState('')
   const [selected, setSelected] = useState('')
   const [entryType, setEntryType] = useState<'income' | 'expense'>('expense')
+  const [entryCategoryId, setEntryCategoryId] = useState('other')
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(today)
@@ -59,7 +60,7 @@ export function AccountsPage() {
       const rawAmount = parseAmount(amount)
       const transaction: LedgerTransaction = {
         id: newId(), accountId: currentAccount.id, date, amount: entryType === 'expense' ? -Math.abs(rawAmount) : Math.abs(rawAmount),
-        type: entryType, description: description.trim(), createdAt: new Date().toISOString(),
+        type: entryType, description: description.trim(), categoryId: entryCategoryId, createdAt: new Date().toISOString(),
       }
       const ledger = appendLedgerTransaction(state.accounts, state.ledger, transaction, state.currency)
       setState((s) => ({ ...s, ledger }))
@@ -198,6 +199,7 @@ export function AccountsPage() {
             <form onSubmit={addEntry} className="space-y-3">
               <Field label={t('accounts.account')}><Select value={currentAccount?.id ?? ''} onChange={(e) => setSelected(e.target.value)}>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></Field>
               <Field label={t('accounts.movementType')}><Select value={entryType} onChange={(e) => setEntryType(e.target.value as 'income' | 'expense')}><option value="expense">{t('accounts.expense')}</option><option value="income">{t('accounts.income')}</option></Select></Field>
+              <Field label={t('accounts.category')}><Select value={entryCategoryId} onChange={(e) => setEntryCategoryId(e.target.value)}>{state.categories.map((category) => <option key={category.id} value={category.id}>{category.icon} {categoryName(category.id, category.name)}</option>)}</Select></Field>
               <Field label={t('accounts.description')}><input className="w-full min-h-11 rounded-xl border border-hairline bg-surface px-3 text-base text-ink outline-none focus:border-tide-500 dark:bg-night" value={description} onChange={(e) => setDescription(e.target.value)} required /></Field>
               <div className="grid grid-cols-2 gap-3"><Field label={t('accounts.amount')}><AmountInput value={amount} onChange={setAmount} required /></Field><Field label={t('accounts.date')}><input type="date" className="w-full min-h-11 rounded-xl border border-hairline bg-surface px-3 text-sm text-ink dark:bg-night" value={date} onChange={(e) => setDate(e.target.value)} required /></Field></div>
               <Button type="submit">{t('accounts.saveMovement')}</Button>
