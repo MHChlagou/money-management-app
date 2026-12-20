@@ -8,7 +8,7 @@ const compile = (value) => ts.transpile(value, { module: ts.ModuleKind.ESNext, t
 const moneyUrl = new URL('../src/lib/money.js', import.meta.url).href
 const javascript = compile(source).replace("from './money.js'", `from '${moneyUrl}'`)
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`
-const { appendLedgerTransaction, createTransfer, accountBalance } = await import(moduleUrl)
+const { appendLedgerTransaction, createTransfer, accountBalance, reconcileAccount, findDuplicateTransactions } = await import(moduleUrl)
 
 const accounts = [
   { id: 'bank', name: 'Main bank', type: 'bank', openingBalance: 1000, createdAt: '2026-01-01T00:00:00.000Z' },
@@ -79,4 +79,40 @@ test('calculates balances for asset and liability accounts using signed movement
   ]
   assert.equal(accountBalance(accounts[0], ledger), 3100)
   assert.equal(accountBalance(accounts[2], ledger), -50)
+})
+
+test('reconciles an account by appending an explicit adjustment entry', () => {
+  const initial = [tx({ id: 'salary', amount: 1000 })]
+  const result = reconcileAccount(accounts, initial, {
+    accountId: 'bank', statementBalance: 990, date: '2026-02-28',
+    createdAt: '2026-02-28T18:00:00.000Z', transactionId: 'adjustment-1',
+  })
+  assert.equal(result.currentBalance, 2000)
+  assert.equal(result.difference, -1010)
+  assert.equal(result.adjusted, true)
+  assert.equal(result.ledger.length, 2)
+  assert.equal(result.ledger[1].type, 'adjustment')
+  assert.equal(accountBalance(accounts[0], result.ledger), 990)
+  assert.equal(initial.length, 1)
+})
+
+test('does not append a zero-value reconciliation adjustment', () => {
+  const initial = [tx({ id: 'salary', amount: 1000 })]
+  const result = reconcileAccount(accounts, initial, {
+    accountId: 'bank', statementBalance: 2000, date: '2026-02-28',
+    createdAt: '2026-02-28T18:00:00.000Z', transactionId: 'unused',
+  })
+  assert.equal(result.adjusted, false)
+  assert.equal(result.difference, 0)
+  assert.equal(result.ledger, initial)
+})
+
+test('detects imported duplicates despite harmless description spacing and casing', () => {
+  const existing = [tx({ id: 'old', amount: -12.3, type: 'expense', description: 'Coffee shop' })]
+  const incoming = [
+    tx({ id: 'new-1', amount: -12.3, type: 'expense', description: '  COFFEE   SHOP ' }),
+    tx({ id: 'new-2', amount: -8, type: 'expense', description: 'Lunch' }),
+    tx({ id: 'new-3', amount: -8, type: 'expense', description: 'Lunch' }),
+  ]
+  assert.deepEqual(findDuplicateTransactions(existing, incoming).map((entry) => entry.id), ['new-1', 'new-3'])
 })
