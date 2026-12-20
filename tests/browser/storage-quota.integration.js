@@ -1,4 +1,5 @@
 import { mirrorStateToIndexedDB, readIndexedDbSnapshot } from '../../src/lib/indexedDb.js'
+import { saveLocalState } from '../../src/lib/storageCapabilities.ts'
 
 const output = document.querySelector('#result')
 const databaseName = 'reserve-quota-integration'
@@ -85,13 +86,41 @@ const run = async () => {
   if (await readIndexedDbSnapshot(indexedDB) !== null) {
     throw new Error('Failed mirror left a snapshot that could be offered for recovery')
   }
+  localStorage.setItem('reserve-quota-sentinel', 'last-known-good')
+  const fillValue = 'x'.repeat(32 * 1024)
+  let localStorageQuotaObserved = false
+  let localStorageChunks = 0
+  try {
+    for (let index = 0; index < 256; index += 1) {
+      localStorage.setItem(`reserve-quota-fill-${index}`, fillValue)
+      localStorageChunks += 1
+    }
+  } catch (error) {
+    if (error.name !== 'QuotaExceededError') throw error
+    localStorageQuotaObserved = true
+  }
+
+  if (!localStorageQuotaObserved) {
+    throw new Error(`Native localStorage did not raise QuotaExceededError after ${localStorageChunks} chunks`)
+  }
+  const saveResult = saveLocalState(() => localStorage, 'reserve-quota-sentinel', { version: 4 })
+  if (saveResult !== false) throw new Error('Application localStorage helper reported success after native quota exhaustion')
+  if (localStorage.getItem('reserve-quota-sentinel') !== 'last-known-good') {
+    throw new Error('The previous valid localStorage snapshot was lost after a quota failure')
+  }
+
+  for (let index = 0; index < localStorageChunks; index += 1) {
+    localStorage.removeItem(`reserve-quota-fill-${index}`)
+  }
+  localStorage.removeItem('reserve-quota-sentinel')
+
   const persisted = await navigator.storage.persisted().catch(() => false)
-  return { quota: estimate.quota, usage: estimate.usage || 0, written, bytesBeforeFailure: written * chunkSize, persisted, mirrorGraceful: true }
+  return { quota: estimate.quota, usage: estimate.usage || 0, written, bytesBeforeFailure: written * chunkSize, persisted, mirrorGraceful: true, localStorageQuotaObserved, localStorageSaveGraceful: true }
 }
 
 run().then((result) => {
   output.dataset.status = 'passed'
-  output.textContent = `PASS: native IndexedDB raised QuotaExceededError after ${result.bytesBeforeFailure} bytes; quota=${result.quota}, usage=${result.usage}, persistent=${result.persisted}, appMirrorGraceful=${result.mirrorGraceful}`
+  output.textContent = `PASS: native IndexedDB raised QuotaExceededError after ${result.bytesBeforeFailure} bytes; quota=${result.quota}, usage=${result.usage}, persistent=${result.persisted}, appMirrorGraceful=${result.mirrorGraceful}, localStorageQuota=${result.localStorageQuotaObserved}, localStorageSaveGraceful=${result.localStorageSaveGraceful}`
 }).catch((error) => {
   output.dataset.status = 'failed'
   output.textContent = `FAIL: ${error?.stack || error}`
