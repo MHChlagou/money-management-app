@@ -1,6 +1,17 @@
 import type { Account, LedgerTransaction } from './types'
 import { addMoney, roundMoney, sumMoney } from './money.js'
 
+export type LedgerErrorCode = 'account' | 'id' | 'date' | 'description' | 'amount' | 'sameAccount' | 'tooLarge' | 'noRows' | 'columns'
+
+/** Carries a code so the UI can show the reason in the user's language. */
+export class LedgerError extends Error {
+  readonly code: LedgerErrorCode
+  constructor(code: LedgerErrorCode, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
 const validDate = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -9,7 +20,7 @@ const validDate = (value: string) => {
 
 const requireAccount = (accounts: Account[], id: string) => {
   const account = accounts.find((item) => item.id === id)
-  if (!account) throw new Error(`Unknown account: ${id}`)
+  if (!account) throw new LedgerError('account', `Unknown account: ${id}`)
   return account
 }
 
@@ -21,13 +32,13 @@ export const appendLedgerTransaction = (
   currency = 'EUR',
 ): LedgerTransaction[] => {
   requireAccount(accounts, transaction.accountId)
-  if (!transaction.id || ledger.some((entry) => entry.id === transaction.id)) throw new Error('Transaction id must be unique')
-  if (!validDate(transaction.date)) throw new Error('Transaction date must be a valid YYYY-MM-DD date')
-  if (!transaction.description.trim()) throw new Error('Transaction description is required')
+  if (!transaction.id || ledger.some((entry) => entry.id === transaction.id)) throw new LedgerError('id', 'Transaction id must be unique')
+  if (!validDate(transaction.date)) throw new LedgerError('date', 'Transaction date must be a valid YYYY-MM-DD date')
+  if (!transaction.description.trim()) throw new LedgerError('description', 'Transaction description is required')
   const amount = roundMoney(transaction.amount, currency)
-  if (amount === 0) throw new Error('Transaction amount must not be zero')
-  if (transaction.type === 'income' && amount < 0) throw new Error('Income must increase the account balance')
-  if (transaction.type === 'expense' && amount > 0) throw new Error('Expense must decrease the account balance')
+  if (amount === 0) throw new LedgerError('amount', 'Transaction amount must not be zero')
+  if (transaction.type === 'income' && amount < 0) throw new LedgerError('amount', 'Income must increase the account balance')
+  if (transaction.type === 'expense' && amount > 0) throw new LedgerError('amount', 'Expense must decrease the account balance')
   if (transaction.type === 'transfer') throw new Error('Use createTransfer to post paired transfer entries')
   return [...ledger, { ...transaction, amount }]
 }
@@ -51,14 +62,14 @@ export const createTransfer = (
 ): LedgerTransaction[] => {
   requireAccount(accounts, input.fromAccountId)
   requireAccount(accounts, input.toAccountId)
-  if (input.fromAccountId === input.toAccountId) throw new Error('A transfer requires two different accounts')
-  if (!validDate(input.date)) throw new Error('Transfer date must be a valid YYYY-MM-DD date')
-  if (!input.transferId || ledger.some((entry) => entry.transferId === input.transferId)) throw new Error('Transfer id must be unique')
+  if (input.fromAccountId === input.toAccountId) throw new LedgerError('sameAccount', 'A transfer requires two different accounts')
+  if (!validDate(input.date)) throw new LedgerError('date', 'Transfer date must be a valid YYYY-MM-DD date')
+  if (!input.transferId || ledger.some((entry) => entry.transferId === input.transferId)) throw new LedgerError('id', 'Transfer id must be unique')
   if (!input.outgoingId || !input.incomingId || input.outgoingId === input.incomingId || ledger.some((entry) => entry.id === input.outgoingId || entry.id === input.incomingId)) {
-    throw new Error('Transfer transaction ids must be unique')
+    throw new LedgerError('id', 'Transfer transaction ids must be unique')
   }
   const amount = roundMoney(input.amount, currency)
-  if (amount <= 0) throw new Error('Transfer amount must be greater than zero')
+  if (amount <= 0) throw new LedgerError('amount', 'Transfer amount must be greater than zero')
   const description = input.description?.trim() || 'Transfer'
   const common = { date: input.date, type: 'transfer' as const, description, transferId: input.transferId, createdAt: input.createdAt }
   return [
@@ -72,7 +83,10 @@ export const createTransfer = (
 export const accountBalance = (account: Account, ledger: LedgerTransaction[], currency = 'EUR') =>
   addMoney(account.openingBalance, sumMoney(ledger.filter((entry) => entry.accountId === account.id).map((entry) => entry.amount), currency), currency)
 
-/** Finds incoming rows that already exist for the same account, date, signed amount, type and normalized description. */
+/**
+ * Finds incoming rows that already exist for the same account, date, signed amount, type and normalized description.
+ * Copies are counted: two identical purchases on one day are both real, so only as many as already exist are duplicates.
+ */
 export const findDuplicateTransactions = (
   existing: LedgerTransaction[],
   incoming: LedgerTransaction[],
@@ -82,13 +96,13 @@ export const findDuplicateTransactions = (
     entry.accountId, entry.date, roundMoney(entry.amount, currency).toString(),
     entry.type, entry.description.trim().toLowerCase().replace(/\s+/g, ' '),
   ].join('|')
-  const known = new Set(existing.map(key))
-  const seen = new Set<string>()
+  const unmatched = new Map<string, number>()
+  existing.map(key).forEach((fingerprint) => unmatched.set(fingerprint, (unmatched.get(fingerprint) ?? 0) + 1))
   return incoming.filter((entry) => {
     const fingerprint = key(entry)
-    if (known.has(fingerprint) || seen.has(fingerprint)) return true
-    seen.add(fingerprint)
-    return false
+    const copies = unmatched.get(fingerprint) ?? 0
+    if (copies > 0) unmatched.set(fingerprint, copies - 1)
+    return copies > 0
   })
 }
 
@@ -139,8 +153,8 @@ export interface NetWorthPoint {
 }
 
 /**
- * Historical net worth at each month end. Opening balances begin on account creation;
- * ledger movements are included only through the requested month end.
+ * Historical net worth at each month end. An account starts on its creation date,
+ * or on its first movement when older history was imported, so the latest month matches the account balance.
  */
 export const netWorthTrend = (
   accounts: Account[],
@@ -158,10 +172,10 @@ export const netWorthTrend = (
     const endDate = `${key}-${String(lastDay).padStart(2, '0')}`
     const balances = accounts.flatMap((account) => {
       const createdDate = account.createdAt.slice(0, 10)
-      if (!validDate(createdDate) || createdDate > endDate) return []
-      const movements = ledger
-        .filter((entry) => entry.accountId === account.id && entry.date >= createdDate && entry.date <= endDate)
-        .map((entry) => entry.amount)
+      if (!validDate(createdDate)) return []
+      const entries = ledger.filter((entry) => entry.accountId === account.id && entry.date <= endDate)
+      if (createdDate > endDate && entries.length === 0) return []
+      const movements = entries.map((entry) => entry.amount)
       return [addMoney(account.openingBalance, sumMoney(movements, currency), currency)]
     })
     const assets = sumMoney(balances.filter((balance) => balance > 0), currency)

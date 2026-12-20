@@ -114,7 +114,8 @@ test('detects imported duplicates despite harmless description spacing and casin
     tx({ id: 'new-2', amount: -8, type: 'expense', description: 'Lunch' }),
     tx({ id: 'new-3', amount: -8, type: 'expense', description: 'Lunch' }),
   ]
-  assert.deepEqual(findDuplicateTransactions(existing, incoming).map((entry) => entry.id), ['new-1', 'new-3'])
+  assert.deepEqual(findDuplicateTransactions(existing, incoming).map((entry) => entry.id), ['new-1'])
+  assert.deepEqual(findDuplicateTransactions([...existing, incoming[1]], incoming).map((entry) => entry.id), ['new-1', 'new-2'])
 })
 
 test('calculates total assets, liabilities and net worth across accounts', () => {
@@ -153,4 +154,17 @@ test('net worth history is deterministic for zero- and three-decimal currencies 
   assert.equal(netWorthTrend([account], [], '2026-01', 1, 'KWD')[0].netWorth, 100.555)
   assert.deepEqual(netWorthTrend([account], [], '2026-13', 6), [])
   assert.deepEqual(netWorthTrend([account], [], '2026-01', 0), [])
+})
+
+test('net worth history includes movements imported from before the account was created', () => {
+  const account = { ...accounts[0], createdAt: '2026-12-20T10:00:00.000Z' }
+  const ledger = [tx({ id: 'salary', date: '2026-11-05', amount: 500 }), tx({ id: 'shop', date: '2026-12-06', amount: -200, type: 'expense' })]
+  const history = netWorthTrend([account], ledger, '2026-12', 3)
+  assert.deepEqual(history.map((point) => [point.netWorth, point.accountCount]), [[0, 0], [1500, 1], [1300, 1]])
+  assert.equal(history[2].netWorth, accountOverview([account], ledger).netWorth)
+})
+
+test('ledger errors carry a code the interface can translate', () => {
+  assert.throws(() => createTransfer(accounts, [], transfer({ toAccountId: 'bank' })), { code: 'sameAccount' })
+  assert.throws(() => appendLedgerTransaction(accounts, [], tx({ amount: 0 })), { code: 'amount' })
 })

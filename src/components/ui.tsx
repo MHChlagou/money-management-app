@@ -87,9 +87,9 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   )
 }
 
-/** Amount input: decimal keyboard on phones, tolerant of commas. */
-export function AmountInput({ value, onChange, className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string; onChange: (v: string) => void }) {
-  return <Input {...props} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" className={cx('font-display tnum', className)} />
+/** Amount input: decimal keyboard on phones, tolerant of commas. `signed` switches to a keyboard that has a minus key. */
+export function AmountInput({ value, onChange, className, signed = false, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string; onChange: (v: string) => void; signed?: boolean }) {
+  return <Input {...props} inputMode={signed ? 'text' : 'decimal'} value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" className={cx('font-display tnum', className)} />
 }
 
 
