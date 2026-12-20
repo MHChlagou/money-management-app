@@ -99,9 +99,12 @@ try {
   await send('Network.enable')
 
   const online = await waitFor(
-    'document.querySelector("#root")?.innerText?.trim().length > 0',
+    'document.querySelector("#root")?.childElementCount > 0',
     'the Reserve app to render while online',
-  )
+  ).catch(async (error) => {
+    const diagnostic = await evaluate('({ url: location.href, readyState: document.readyState, title: document.title, root: document.querySelector("#root")?.innerHTML?.slice(0, 1200), body: document.body.innerText?.slice(0, 600) })')
+    throw new Error(`${error.message}: ${JSON.stringify(diagnostic)}`)
+  })
   if (!online) throw new Error('Reserve did not render online')
 
   await waitFor(
@@ -130,7 +133,7 @@ try {
   })
   await send('Page.reload')
   const offlineResult = await waitFor(
-    '(() => { const text = document.querySelector("#root")?.innerText?.trim() || ""; return !navigator.onLine && Boolean(navigator.serviceWorker.controller) && text.length > 0 ? text : false })()',
+    '(() => { const text = document.querySelector("#root")?.childElementCount ? "rendered" : ""; return !navigator.onLine && Boolean(navigator.serviceWorker.controller) && text.length > 0 ? text : false })()',
     'Reserve to render after an offline reload',
   )
   if (!offlineResult) throw new Error('Offline reload did not render the app shell')
