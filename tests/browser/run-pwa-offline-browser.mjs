@@ -1,36 +1,78 @@
-import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { WebSocket } from 'node:ws'
 
 const chrome = process.env.CHROME_BIN
 if (!chrome) throw new Error('CHROME_BIN must point to a Chromium executable')
 
 const base = '/money-management-app/'
 const url = `http://127.0.0.1:4174${base}`
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4174', '--strictPort'], {
-  stdio: 'ignore',
-  env: process.env,
+const dist = path.resolve('dist')
+const mimeTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+}
+const server = createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url || '/', url).pathname)
+    if (!pathname.startsWith(base)) {
+      response.writeHead(404).end('Not found')
+      return
+    }
+    let relative = pathname.slice(base.length)
+    if (!relative || relative.endsWith('/')) relative += 'index.html'
+    let target = path.resolve(dist, relative)
+    if (!target.startsWith(`${dist}${path.sep}`) && target !== dist) {
+      response.writeHead(403).end('Forbidden')
+      return
+    }
+    let content
+    try {
+      content = await readFile(target)
+    } catch {
+      // GitHub Pages-style SPA fallback applies only to extensionless navigation paths.
+      if (path.extname(relative)) {
+        response.writeHead(404).end('Not found')
+        return
+      }
+      target = path.join(dist, 'index.html')
+      content = await readFile(target)
+    }
+    response.writeHead(200, {
+      'Content-Type': mimeTypes[path.extname(target)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+      'Service-Worker-Allowed': base,
+    })
+    response.end(content)
+  } catch {
+    response.writeHead(400).end('Bad request')
+  }
 })
 let browser
 let socket
 const stop = () => {
   socket?.close()
   browser?.kill('SIGTERM')
-  server.kill('SIGTERM')
+  server.close()
 }
 
 try {
-  let ready = false
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    if (server.exitCode !== null) throw new Error('Vite preview server exited before becoming ready')
-    try {
-      const response = await fetch(url)
-      if (response.ok) { ready = true; break }
-    } catch {}
-    await delay(200)
-  }
-  if (!ready) throw new Error(`Pages preview did not serve ${url}`)
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(4174, '127.0.0.1', resolve)
+  })
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Pages-like static host did not serve ${url}`)
 
-  browser = spawn(chrome, [
+  browser = (await import('node:child_process')).spawn(chrome, [
     '--headless',
     '--no-sandbox',
     '--disable-gpu',
@@ -49,8 +91,8 @@ try {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (browser.exitCode !== null) throw new Error(`Chromium exited early: ${browserError}`)
     try {
-      const response = await fetch('http://127.0.0.1:9223/json/list')
-      const targets = await response.json()
+      const targetsResponse = await fetch('http://127.0.0.1:9223/json/list')
+      const targets = await targetsResponse.json()
       target = targets.find((item) => item.type === 'page')
       if (target?.webSocketDebuggerUrl) break
     } catch {}
@@ -60,15 +102,15 @@ try {
 
   socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, { once: true })
-    socket.addEventListener('error', reject, { once: true })
+    socket.once('open', resolve)
+    socket.once('error', reject)
   })
 
   let nextId = 0
   const pending = new Map()
   const browserErrors = []
-  socket.addEventListener('message', (event) => {
-    const message = JSON.parse(event.data)
+  socket.on('message', (raw) => {
+    const message = JSON.parse(raw.toString())
     if (message.method === 'Runtime.exceptionThrown' || message.method === 'Log.entryAdded' || message.method === 'Network.loadingFailed') {
       browserErrors.push(message)
     }
@@ -87,14 +129,13 @@ try {
     socket.send(JSON.stringify({ id, method, params }))
   })
   const evaluate = async (expression) => {
-    const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-    if (response.exceptionDetails) throw new Error(response.exceptionDetails.text || 'Browser evaluation failed')
-    return response.result?.value
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'Browser evaluation failed')
+    return result.result?.value
   }
   const waitFor = async (predicate, description, attempts = 150) => {
-    let value
     for (let attempt = 0; attempt < attempts; attempt += 1) {
-      value = await evaluate(predicate)
+      const value = await evaluate(predicate)
       if (value) return value
       await delay(200)
     }
@@ -107,14 +148,13 @@ try {
   await send('Network.enable')
   await send('Page.navigate', { url })
 
-  const online = await waitFor(
+  await waitFor(
     'document.querySelector("#root")?.childElementCount > 0',
     'the Reserve app to render while online',
   ).catch(async (error) => {
-    const diagnostic = await evaluate('({ url: location.href, readyState: document.readyState, title: document.title, root: document.querySelector("#root")?.innerHTML?.slice(0, 1200), body: document.body.innerText?.slice(0, 600), resources: performance.getEntriesByType("resource").map((entry) => entry.name).slice(-20) })')
+    const diagnostic = await evaluate('({ url: location.href, readyState: document.readyState, title: document.title, root: document.querySelector("#root")?.innerHTML?.slice(0, 1200), resources: performance.getEntriesByType("resource").map((entry) => entry.name).slice(-20) })')
     throw new Error(`${error.message}: ${JSON.stringify({ diagnostic, browserErrors })}`)
   })
-  if (!online) throw new Error('Reserve did not render online')
 
   await waitFor(
     '(async () => { const registrations = await navigator.serviceWorker.getRegistrations(); return registrations.some((registration) => registration.active?.state === "activated") })()',
@@ -124,7 +164,7 @@ try {
   // The first navigation installs the worker; reload once so this page is controlled by it.
   await send('Page.reload')
   await waitFor(
-    'Boolean(navigator.serviceWorker.controller) && document.querySelector("#root")?.innerText?.trim().length > 0',
+    'Boolean(navigator.serviceWorker.controller) && document.querySelector("#root")?.childElementCount > 0',
     'the app shell to be controlled by the service worker',
   )
 
@@ -141,11 +181,10 @@ try {
     connectionType: 'none',
   })
   await send('Page.reload')
-  const offlineResult = await waitFor(
-    '(() => { const text = document.querySelector("#root")?.childElementCount ? "rendered" : ""; return !navigator.onLine && Boolean(navigator.serviceWorker.controller) && text.length > 0 ? text : false })()',
+  await waitFor(
+    '(() => !navigator.onLine && Boolean(navigator.serviceWorker.controller) && document.querySelector("#root")?.childElementCount > 0)()',
     'Reserve to render after an offline reload',
   )
-  if (!offlineResult) throw new Error('Offline reload did not render the app shell')
   process.stdout.write('PASS: GitHub Pages PWA installs its service worker and reloads the app shell while offline\n')
 } finally {
   stop()
