@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, Wallet } from 'lucide-react'
 import { AmountInput, Button, Card, Empty, Field, PageHeader, Pill, Select } from '../components/ui'
-import { accountBalance, appendLedgerTransaction, createTransfer, findDuplicateTransactions, reconcileAccount } from '../lib/ledger'
+import { accountBalance, accountOverview, appendLedgerTransaction, createTransfer, findDuplicateTransactions, reconcileAccount } from '../lib/ledger'
 import { parseStatementCsv, type StatementImportResult } from '../lib/statementImport'
 import { formatMoney, parseAmount } from '../lib/format'
 import { newId } from '../lib/id'
@@ -135,6 +135,16 @@ export function AccountsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('accounts.title')} sub={t('accounts.subtitle')} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {(() => {
+          const overview = accountOverview(state.accounts, state.ledger, state.currency)
+          return <>
+            <Card><p className="text-xs font-medium text-muted">{t('accounts.assets')}</p><p className="mt-1 font-display text-xl font-semibold tabular-nums">{formatMoney(overview.assets, state.currency)}</p></Card>
+            <Card><p className="text-xs font-medium text-muted">{t('accounts.liabilities')}</p><p className="mt-1 font-display text-xl font-semibold tabular-nums">{formatMoney(overview.liabilities, state.currency)}</p></Card>
+            <Card><p className="text-xs font-medium text-muted">{t('accounts.netWorth')}</p><p className="mt-1 font-display text-xl font-semibold tabular-nums">{formatMoney(overview.netWorth, state.currency)}</p></Card>
+          </>
+        })()}
+      </div>
       <section>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-display text-lg font-semibold">{t('accounts.yourAccounts')}</h2>
