@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, Wallet } from 'lucide-react'
 import { AmountInput, Button, Card, Empty, Field, PageHeader, Pill, Select } from '../components/ui'
-import { accountBalance, appendLedgerTransaction, createTransfer } from '../lib/ledger'
+import { accountBalance, appendLedgerTransaction, createTransfer, reconcileAccount } from '../lib/ledger'
 import { formatMoney, parseAmount } from '../lib/format'
 import { newId } from '../lib/id'
 import { showToast } from '../lib/toast'
@@ -26,6 +26,8 @@ export function AccountsPage() {
   const [to, setTo] = useState('')
   const [transferAmount, setTransferAmount] = useState('')
   const [transferDate, setTransferDate] = useState(today)
+  const [statementBalance, setStatementBalance] = useState('')
+  const [reconcileDate, setReconcileDate] = useState(today)
   const [error, setError] = useState('')
 
   const activeAccounts = state.accounts.filter((account) => !account.archived)
@@ -63,6 +65,21 @@ export function AccountsPage() {
       setAmount('')
       setError('')
       showToast(t('accounts.entrySaved'))
+    } catch (e) { setError((e as Error).message) }
+  }
+
+  const reconcile = (event: FormEvent) => {
+    event.preventDefault()
+    if (!currentAccount) return setError(t('accounts.createFirst'))
+    try {
+      const result = reconcileAccount(state.accounts, state.ledger, {
+        accountId: currentAccount.id, statementBalance: parseAmount(statementBalance), date: reconcileDate,
+        createdAt: new Date().toISOString(), transactionId: newId(),
+      }, state.currency)
+      if (result.adjusted) setState((s) => ({ ...s, ledger: result.ledger }))
+      setStatementBalance('')
+      setError('')
+      showToast(result.adjusted ? t('accounts.reconciled', { amount: formatMoney(result.difference, state.currency) }) : t('accounts.alreadyReconciled'))
     } catch (e) { setError((e as Error).message) }
   }
 
@@ -150,6 +167,19 @@ export function AccountsPage() {
           )}
         </Card>
       </div>
+
+      {activeAccounts.length > 0 && (
+        <Card>
+          <h2 className="mb-2 font-display text-lg font-semibold">{t('accounts.reconcile')}</h2>
+          <p className="mb-4 text-sm text-muted">{t('accounts.reconcileHint')}</p>
+          <form onSubmit={reconcile} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+            <Field label={t('accounts.account')}><Select value={currentAccount?.id ?? ''} onChange={(e) => setSelected(e.target.value)}>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></Field>
+            <Field label={t('accounts.statementBalance')}><AmountInput value={statementBalance} onChange={setStatementBalance} required /></Field>
+            <Field label={t('accounts.date')}><input type="date" className="w-full min-h-11 rounded-xl border border-hairline bg-surface px-3 text-sm text-ink dark:bg-night" value={reconcileDate} onChange={(e) => setReconcileDate(e.target.value)} required /></Field>
+            <div className="sm:col-span-3"><Button type="submit">{t('accounts.reconcileAction')}</Button></div>
+          </form>
+        </Card>
+      )}
 
       {activeAccounts.length > 1 && (
         <Card>
