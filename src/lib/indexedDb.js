@@ -34,6 +34,14 @@ const requestResult = (request) => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'))
 })
 
+// Attach transaction listeners immediately: a transaction may complete in the same
+// task as its final request, before an await continuation gets a chance to run.
+const transactionDone = (transaction, label) => new Promise((resolve, reject) => {
+  transaction.oncomplete = resolve
+  transaction.onabort = () => reject(transaction.error ?? new Error(`IndexedDB ${label} aborted`))
+  transaction.onerror = () => reject(transaction.error ?? new Error(`IndexedDB ${label} failed`))
+})
+
 /**
  * Shadow-copy the canonical localStorage state to IndexedDB and verify the stored value.
  * localStorage remains authoritative until a separate, explicitly tested cutover.
@@ -45,20 +53,14 @@ export const mirrorStateToIndexedDB = async (state, factory = globalThis.indexed
     db = await openDatabase(factory)
     const envelope = createIndexedDbEnvelope(state)
     const writeTx = db.transaction(STORE_NAME, 'readwrite')
+    const writeDone = transactionDone(writeTx, 'write')
     const write = writeTx.objectStore(STORE_NAME).put(envelope, SNAPSHOT_KEY)
-    await requestResult(write)
-    await new Promise((resolve, reject) => {
-      writeTx.oncomplete = resolve
-      writeTx.onabort = () => reject(writeTx.error ?? new Error('IndexedDB write aborted'))
-      writeTx.onerror = () => reject(writeTx.error ?? new Error('IndexedDB write failed'))
-    })
+    await Promise.all([requestResult(write), writeDone])
+
     const readTx = db.transaction(STORE_NAME, 'readonly')
-    const stored = await requestResult(readTx.objectStore(STORE_NAME).get(SNAPSHOT_KEY))
-    await new Promise((resolve, reject) => {
-      readTx.oncomplete = resolve
-      readTx.onabort = () => reject(readTx.error ?? new Error('IndexedDB verification aborted'))
-      readTx.onerror = () => reject(readTx.error ?? new Error('IndexedDB verification failed'))
-    })
+    const readDone = transactionDone(readTx, 'verification')
+    const read = readTx.objectStore(STORE_NAME).get(SNAPSHOT_KEY)
+    const [stored] = await Promise.all([requestResult(read), readDone])
     return isIndexedDbEnvelope(stored) && JSON.stringify(stored.state) === JSON.stringify(state)
   } catch {
     return false
