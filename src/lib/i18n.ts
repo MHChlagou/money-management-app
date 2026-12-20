@@ -154,7 +154,7 @@ const en = {
   'set.exampleReset': 'Example data and reset', 'set.loadExample': 'Load example data', 'set.exampleConfirm': 'Replace current data with example data?', 'set.deleteAll': 'Delete all data',
   'set.deleteConfirm': 'Delete ALL data on this device? Export a backup first if you want to keep it.', 'set.footer': 'Reserve. Works offline, no account, no cloud.',
   'cat.new': 'New category', 'cat.edit': 'Edit category', 'cat.name': 'Name', 'cat.namePlaceholder': 'Kids, Pets, Coffee…', 'cat.icon': 'Icon', 'cat.colour': 'Colour', 'cat.iconA': 'Icon {icon}', 'cat.colourA': 'Colour {colour}',
-  'cat.budget': 'Monthly budget (optional)', 'cat.budgetHint': "You'll be warned on the Month and Insights screens when you pass it", 'cat.delete': 'Delete category',
+  'cat.rollover': 'Carry unused budget into following months (resets each January)', 'cat.budget': 'Monthly budget (optional)', 'cat.budgetHint': "You'll be warned on the Month and Insights screens when you pass it", 'cat.delete': 'Delete category',
   'cat.deleteConfirm': '{n} expense(s) use "{name}". They will be moved to "Other". Continue?',
   // default category names
   'cat.housing': 'Housing', 'cat.utilities': 'Utilities', 'cat.groceries': 'Groceries', 'cat.transport': 'Transport', 'cat.insurance': 'Insurance', 'cat.loans': 'Loans',
@@ -291,7 +291,7 @@ const fr: Record<Key, string> = {
   'set.exampleReset': 'Données d’exemple et réinitialisation', 'set.loadExample': 'Charger des données d’exemple', 'set.exampleConfirm': 'Remplacer les données actuelles par les données d’exemple ?', 'set.deleteAll': 'Tout supprimer',
   'set.deleteConfirm': 'Supprimer TOUTES les données de cet appareil ? Exportez d’abord une sauvegarde si vous voulez les garder.', 'set.footer': 'Reserve. Fonctionne hors ligne, sans compte, sans cloud.',
   'cat.new': 'Nouvelle catégorie', 'cat.edit': 'Modifier la catégorie', 'cat.name': 'Nom', 'cat.namePlaceholder': 'Enfants, Animaux, Café…', 'cat.icon': 'Icône', 'cat.colour': 'Couleur', 'cat.iconA': 'Icône {icon}', 'cat.colourA': 'Couleur {colour}',
-  'cat.budget': 'Budget mensuel (facultatif)', 'cat.budgetHint': 'Vous serez prévenu sur les écrans Mois et Analyse en cas de dépassement', 'cat.delete': 'Supprimer la catégorie',
+  'cat.rollover': 'Reporter le budget non dépensé aux mois suivants (réinitialisé en janvier)', 'cat.budget': 'Budget mensuel (facultatif)', 'cat.budgetHint': 'Vous serez prévenu sur les écrans Mois et Analyse en cas de dépassement', 'cat.delete': 'Supprimer la catégorie',
   'cat.deleteConfirm': '{n} dépense(s) utilisent « {name} ». Elles seront déplacées vers « Autre ». Continuer ?',
   'cat.housing': 'Logement', 'cat.utilities': 'Énergie et télécom', 'cat.groceries': 'Courses', 'cat.transport': 'Transport', 'cat.insurance': 'Assurances', 'cat.loans': 'Crédits',
   'cat.entertainment': 'Loisirs', 'cat.health': 'Santé', 'cat.restaurants': 'Restaurants', 'cat.shopping': 'Shopping', 'cat.travel': 'Voyages', 'cat.other': 'Autre', 'cat.savings': 'Épargne',
