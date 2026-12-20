@@ -12,7 +12,7 @@ export { migrate } from './migrations'
  */
 const STORAGE_KEY = 'monthly-money:v1'
 
-export type StorageStatus = 'saved' | 'error'
+export type StorageStatus = 'saved' | 'error' | 'recovery'
 let storageStatus: StorageStatus = 'saved'
 const storageStatusListeners = new Set<() => void>()
 const setStorageStatus = (next: StorageStatus) => {
@@ -23,6 +23,8 @@ const setStorageStatus = (next: StorageStatus) => {
 
 
 const loaded = loadLocalState(() => localStorage, STORAGE_KEY, migrate, emptyState)
+let recoveryPending = loaded.source === 'invalid'
+if (recoveryPending) storageStatus = 'recovery'
 let state: AppState = loaded.state
 let indexedDbQueue: Promise<unknown> = Promise.resolve()
 const mirrorToIndexedDb = (snapshot: AppState) => {
@@ -36,6 +38,12 @@ if (loaded.shouldMirror) mirrorToIndexedDb(state)
 const listeners = new Set<() => void>()
 
 const persist = () => {
+  if (recoveryPending) {
+    // Keep the older IndexedDB snapshot intact until the user explicitly restores,
+    // imports, or resets the dataset through replaceState().
+    setStorageStatus('recovery')
+    return
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     setStorageStatus('saved')
@@ -54,7 +62,10 @@ export const setState = (updater: (prev: AppState) => AppState) => {
   listeners.forEach((l) => l())
 }
 
-export const replaceState = (next: AppState) => setState(() => next)
+export const replaceState = (next: AppState) => {
+  recoveryPending = false
+  setState(() => next)
+}
 
 /** Applies `fn` to one month's record, creating the record if the month has none yet. */
 export const updateMonth = (key: string, fn: (m: MonthRecord) => MonthRecord) =>
