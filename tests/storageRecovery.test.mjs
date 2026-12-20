@@ -15,7 +15,7 @@ const recoverySource = (await load('../src/lib/storageRecovery.ts'))
   .replace("from './backup'", `from '${backupUrl}'`)
   .replace("from './migrations'", `from '${migrationsUrl}'`)
 const recoveryUrl = `data:text/javascript;base64,${Buffer.from(compile(recoverySource)).toString('base64')}`
-const { prepareRecoveryState } = await import(recoveryUrl)
+const { prepareRecoveryState, restoreSnapshot } = await import(recoveryUrl)
 
 const validState = {
   version: 4,
@@ -42,4 +42,28 @@ test('rejects malformed recovery snapshots before they can replace active state'
   assert.throws(() => prepareRecoveryState({ ...validState, months: [] }), /months must be an object/)
   assert.throws(() => prepareRecoveryState({ ...validState, recurring: {} }), /recurring must be an array/)
   assert.throws(() => prepareRecoveryState({ ...validState, ledger: [{ id: 'bad' }] }), /unknown account/)
+})
+
+
+test('does not replace active financial state when snapshot validation fails', () => {
+  const activeState = { version: 4, currency: 'USD', months: { '2026-12': { salary: 4100 } } }
+  const before = structuredClone(activeState)
+  let replaceCalls = 0
+  assert.throws(() => restoreSnapshot(
+    { ...validState, ledger: [{ id: 'bad' }] },
+    (next) => {
+      replaceCalls += 1
+      Object.assign(activeState, next)
+    },
+  ), /unknown account/)
+  assert.equal(replaceCalls, 0)
+  assert.deepEqual(activeState, before)
+})
+
+test('replaces active state exactly once after a valid snapshot is fully prepared', () => {
+  let activeState = { version: 4, currency: 'USD' }
+  const restored = restoreSnapshot(validState, (next) => { activeState = next })
+  assert.equal(activeState, restored)
+  assert.equal(activeState.currency, 'EUR')
+  assert.equal(activeState.onboarded, true)
 })
