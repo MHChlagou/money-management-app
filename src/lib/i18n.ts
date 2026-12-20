@@ -123,6 +123,7 @@ const en = {
   'form.hasEnd': 'Has end month', 'form.notePlaceholder': 'Contract ends, cancel before…',
   // insights
   'ins.emergencyTitle': 'Emergency fund coverage', 'ins.emergencySub': 'Based on the previous three completed months of essential spending.', 'ins.coverage': 'Months covered', 'ins.coverageMonths': '{n} months', 'ins.emergencyBalance': 'Emergency reserve', 'ins.essentialMonthly': 'Average essential spending / month', 'ins.emergencyMissing': 'Mark an essential category and designate a savings pot as your emergency fund to see coverage.',
+  'ins.annualBudget': 'Annual budget outlook', 'ins.annualBudgetSub': 'Year-to-date actuals and a straight-line projection for {year}.', 'ins.projectedSpend': 'Projected full year: {amount}', 'ins.projectedOver': 'Projected over budget by {amount}', 'ins.projectedUnder': 'Projected under budget by {amount}',
   'ins.whereToLook': 'Where to look', 'ins.budgets': 'Budgets', 'ins.budgetsSub': 'Set per category in Settings', 'ins.of': 'of', 'ins.over': '{amount} over', 'ins.left': '{amount} left',
   'ins.byCategory': 'By category', 'ins.byCategorySub': 'Change compared with last month', 'ins.noExpenses': 'No expenses this month.', 'ins.ofSpending': '{pct} of spending', 'ins.new': 'new',
   'ins.overTime': 'Over time', 'ins.sixMonths': '6 months', 'ins.fillIn': 'Fill in a few months to see the trend.',
@@ -265,6 +266,7 @@ const fr: Record<Key, string> = {
   'form.dayPlaceholder': 'ex. 5', 'form.category': 'Catégorie', 'form.firstCharge': 'Premier prélèvement', 'form.fromMonth': 'À partir de', 'form.untilMonth': 'Jusqu’à', 'form.inclusive': 'Inclus', 'form.openEnded': 'Décoché = sans fin',
   'form.hasEnd': 'A un mois de fin', 'form.notePlaceholder': 'Fin de contrat, résilier avant…',
   'ins.emergencyTitle': 'Couverture du fonds d’urgence', 'ins.emergencySub': 'Calculée sur les trois derniers mois complets de dépenses essentielles.', 'ins.coverage': 'Mois couverts', 'ins.coverageMonths': '{n} mois', 'ins.emergencyBalance': 'Réserve d’urgence', 'ins.essentialMonthly': 'Dépenses essentielles moyennes / mois', 'ins.emergencyMissing': 'Marquez une catégorie comme essentielle et désignez une cagnotte comme fonds d’urgence pour afficher la couverture.',
+  'ins.annualBudget': 'Prévision du budget annuel', 'ins.annualBudgetSub': 'Dépenses à date et projection linéaire pour {year}.', 'ins.projectedSpend': 'Projection annuelle : {amount}', 'ins.projectedOver': 'Dépassement estimé de {amount}', 'ins.projectedUnder': 'Sous le budget estimé de {amount}',
   'ins.whereToLook': 'Où regarder', 'ins.budgets': 'Budgets', 'ins.budgetsSub': 'À définir par catégorie dans les Réglages', 'ins.of': 'sur', 'ins.over': '{amount} de trop', 'ins.left': 'reste {amount}',
   'ins.byCategory': 'Par catégorie', 'ins.byCategorySub': 'Évolution par rapport au mois dernier', 'ins.noExpenses': 'Aucune dépense ce mois-ci.', 'ins.ofSpending': '{pct} des dépenses', 'ins.new': 'nouveau',
   'ins.overTime': 'Dans le temps', 'ins.sixMonths': '6 mois', 'ins.fillIn': 'Renseignez quelques mois pour voir la tendance.',
