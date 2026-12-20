@@ -13,6 +13,12 @@ Reserve remains a static PWA hosted on GitHub Pages. The core product must not r
 - CI workflow for pull requests and pushes to main: lint, tests, and production build.
 - GitHub Pages deployment remains unchanged and static.
 
+## IndexedDB shadow-copy milestone (in progress)
+- Added a versioned IndexedDB snapshot repository with schema creation, ordered writes, and read-after-write verification.
+- Existing localStorage remains the sole source of truth; every successful localStorage save and cross-tab update is mirrored asynchronously to IndexedDB.
+- IndexedDB failures never block a save, change the UI state, or disable offline use.
+- No automatic IndexedDB-to-app restore or storage cutover is enabled yet. A later milestone must add full round-trip fixtures, recovery UX, and rollback tests before any adapter switch.
+
 ## Deliberately not migrated yet
 The persisted AppState still stores major-unit decimal numbers in localStorage. The new money helpers establish a safe arithmetic boundary, but changing every stored amount to integer minor units requires a versioned data migration and careful treatment of currencies with zero or three fractional digits. That migration must not be enabled until representative v1-v3 backups have round-trip tests.
 
@@ -39,10 +45,12 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Later: statement reconciliation and duplicate detection.
 
 ### 3.2 — IndexedDB
-- Implement IndexedDB repository behind the current store interface.
-- Copy and verify localStorage data before switching the active adapter.
-- Keep export/import available as the recovery path.
-- Do not add a server dependency.
+- [x] Add versioned IndexedDB snapshot repository.
+- [x] Mirror canonical localStorage snapshots asynchronously and verify read-after-write.
+- [ ] Add browser-level round-trip and interrupted-write tests.
+- [ ] Add explicit recovery UX and verified copy/restore from localStorage backups.
+- [ ] Switch the active adapter only after migration and rollback tests pass.
+- Keep export/import available as the recovery path; do not add a server dependency.
 
 ### 3.3 — Planning and analytics (foundation in progress)
 - Added a live net-worth summary across account assets and liabilities.
@@ -50,7 +58,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Added optional monthly category-budget rollover, with deficit protection and a January reset.
 - Added optional loan amortization inputs (principal, annual rate, extra installment payment) and a deterministic payoff schedule with total interest and payoff date.
 - Added emergency-fund coverage estimates using user-marked essential categories, designated savings pots, and the previous three completed months.
-- Next: annual budgets and scenario projections.
+- Added annual budget outlook with year-to-date actuals and full-year projection; rollover is not double-counted.
 - Model loans with principal, interest rate, payment schedule, fees, and early repayment.
 - Keep calculations deterministic and explainable.
 
