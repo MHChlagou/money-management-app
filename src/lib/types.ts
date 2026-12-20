@@ -30,6 +30,10 @@ export interface RecurringItem {
   dayOfMonth?: number
   active: boolean
   note?: string
+  /** Optional amortization details for a credit/loan recurring payment. */
+  loanPrincipal?: number
+  annualRatePct?: number
+  extraPayment?: number
 }
 
 /** An expense that happens once, in a specific month. */
