@@ -140,9 +140,9 @@ export const trend = (state: AppState, endKey: string, n = 6): TrendPoint[] =>
 export const yearTrend = (state: AppState, key: string): TrendPoint[] =>
   monthsOfYear(splitKey(key).year).map((k) => ({ key: k, summary: summarize(state, k) }))
 
-export const byKind = (lines: ResolvedLine[]) => {
+export const byKind = (lines: ResolvedLine[], currency = 'EUR') => {
   const out: Record<RecurringKind, number> = { subscription: 0, credit: 0, bill: 0, other: 0 }
-  lines.filter((l) => !l.skipped).forEach((l) => { out[l.kind] = addMoney(out[l.kind], l.amount) })
+  lines.filter((l) => !l.skipped).forEach((l) => { out[l.kind] = addMoney(out[l.kind], l.amount, currency) })
   return out
 }
 
