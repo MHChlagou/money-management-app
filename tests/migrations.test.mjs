@@ -80,3 +80,32 @@ test('preserves v4 accounts and ledger records during migration', () => {
   assert.deepEqual(state.ledger, [transaction])
   assert.equal(state.version, 4)
 })
+
+
+test('migration does not mutate its input when inferring legacy categories', () => {
+  const legacy = {
+    version: 3,
+    categories: [{ id: 'existing', name: 'Existing', icon: '✨', color: '#123456' }],
+    recurring: [{ id: 'r1', name: 'Rent', amount: 800, category: 'Housing' }],
+    months: {},
+  }
+  const before = structuredClone(legacy)
+  const state = migrate(legacy)
+  assert.deepEqual(legacy, before)
+  assert.ok(state.categories.some((category) => category.name === 'Housing'))
+  assert.equal(state.recurring[0].categoryId, 'housing')
+})
+
+test('migrating an already migrated v4 state is idempotent', () => {
+  const original = {
+    version: 3,
+    currency: 'KWD',
+    categories: [{ id: 'food', name: 'Food', icon: '🍎', color: '#16a34a', essential: true }],
+    recurring: [{ id: 'loan', name: 'Loan', amount: 250, categoryId: 'food', intervalMonths: 1, loanPrincipal: 5000, loanFee: 75 }],
+    months: { '2026-03': { salary: 3200, extraIncome: 25, overrides: {}, oneOffs: [] } },
+    pots: [],
+  }
+  const once = migrate(original)
+  const twice = migrate(once)
+  assert.deepEqual(twice, once)
+})
