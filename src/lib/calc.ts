@@ -165,11 +165,11 @@ export const annualBudgetStatus = (state: AppState, year: number, throughMonth =
   return state.categories
     .filter((category) => (category.budget ?? 0) > 0)
     .map((category) => {
-      const allowances = keys.map((key) => budgetAllowance(state, category, key))
       const spent = keys.slice(0, elapsed).map((key) =>
         byCategory(state, key).find((entry) => entry.category.id === category.id)?.amount ?? 0)
-      const annualBudget = sumMoney(allowances, state.currency)
-      const budgetToDate = sumMoney(allowances.slice(0, elapsed), state.currency)
+      // Rollover changes the current month's available allowance, not the annual allocation.
+      const annualBudget = roundMoney((category.budget ?? 0) * 12, state.currency)
+      const budgetToDate = roundMoney((category.budget ?? 0) * elapsed, state.currency)
       const spentToDate = sumMoney(spent, state.currency)
       const projectedAnnualSpend = roundMoney((spentToDate / elapsed) * 12, state.currency)
       return {
