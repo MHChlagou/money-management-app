@@ -111,7 +111,7 @@ export const categoryById = (state: AppState, id: string): Category => {
 
 export const byCategory = (state: AppState, key: string): CategoryTotal[] => {
   const totals = new Map<string, number>()
-  const add = (id: string, amt: number) => totals.set(id, (totals.get(id) ?? 0) + amt)
+  const add = (id: string, amt: number) => totals.set(id, addMoney(totals.get(id) ?? 0, amt, state.currency))
   resolveLines(state, key).filter((l) => !l.skipped).forEach((l) => add(l.categoryId, l.amount))
   getMonth(state, key).oneOffs.forEach((e) => add(e.categoryId, e.amount))
   const total = sum([...totals.values()], state.currency)
@@ -232,7 +232,7 @@ export const dailyBalance = (state: AppState, key: string): BalancePoint[] => {
   const potsByDay = new Map<number, number>()
   state.pots.forEach((p) => p.contributions.filter((c) => c.date.startsWith(key)).forEach((c) => {
     const d = Number(c.date.slice(8, 10))
-    potsByDay.set(d, (potsByDay.get(d) ?? 0) + c.amount)
+    potsByDay.set(d, addMoney(potsByDay.get(d) ?? 0, c.amount, state.currency))
   }))
   const points: BalancePoint[] = [{ day: 0, balance: income, out: 0, entries: [] }]
   let balance = income
