@@ -56,7 +56,7 @@ class FakeTransaction {
         const request = new FakeRequest()
         queueMicrotask(() => {
           if (this.failWrite) {
-            this.error = new Error('simulated interrupted write')
+            this.error = this.failWrite instanceof Error ? this.failWrite : new Error('simulated interrupted write')
             this.onabort?.()
             return
           }
@@ -153,4 +153,12 @@ test('registers a version-change handler to release the database for future upgr
   const factory = fakeIndexedDb()
   assert.equal(await mirrorStateToIndexedDB(state, factory), true)
   assert.equal(typeof factory.db.onversionchange, 'function')
+})
+
+test('treats IndexedDB quota exhaustion as a recoverable mirror failure', async () => {
+  const quotaError = new DOMException('Storage quota exceeded', 'QuotaExceededError')
+  const factory = fakeIndexedDb({ failWrite: quotaError })
+  assert.equal(await mirrorStateToIndexedDB(state, factory), false)
+  assert.equal(factory.records.has('app-state'), false)
+  assert.equal(factory.db.closed, true)
 })
