@@ -116,6 +116,7 @@ const en = {
   'kind.subscriptions': 'Subscriptions', 'kind.credits': 'Credits / loans', 'kind.bills': 'Bills', 'kind.others': 'Other',
   'interval.1': 'Monthly', 'interval.2': 'Every 2 months', 'interval.3': 'Quarterly', 'interval.6': 'Every 6 months', 'interval.12': 'Yearly', 'interval.n': 'every {n} months',
   // recurring form
+  'form.loanDetails': 'Loan amortization details (optional)', 'form.loanPrincipal': 'Original principal', 'form.annualRate': 'Annual interest rate (%)', 'form.extraPayment': 'Extra payment per installment', 'form.extraPaymentHint': 'Applied directly to principal to shorten the loan.',
   'form.name': 'Name', 'form.namePlaceholder': 'Netflix, Rent, Car loan…', 'form.amount': 'Amount', 'form.billed': 'Billed', 'form.type': 'Type', 'form.dayOfMonth': 'Day of month', 'form.dayHint': 'When it leaves your account',
   'form.dayPlaceholder': 'e.g. 5', 'form.category': 'Category', 'form.firstCharge': 'First charge', 'form.fromMonth': 'From month', 'form.untilMonth': 'Until month', 'form.inclusive': 'Inclusive', 'form.openEnded': 'Off = open-ended',
   'form.hasEnd': 'Has end month', 'form.notePlaceholder': 'Contract ends, cancel before…',
@@ -256,6 +257,7 @@ const fr: Record<Key, string> = {
   'kind.subscription': 'Abonnement', 'kind.credit': 'Crédit / prêt', 'kind.bill': 'Facture', 'kind.other': 'Autre',
   'kind.subscriptions': 'Abonnements', 'kind.credits': 'Crédits / prêts', 'kind.bills': 'Factures', 'kind.others': 'Autres',
   'interval.1': 'Mensuel', 'interval.2': 'Tous les 2 mois', 'interval.3': 'Trimestriel', 'interval.6': 'Tous les 6 mois', 'interval.12': 'Annuel', 'interval.n': 'tous les {n} mois',
+  'form.loanDetails': 'Détails d’amortissement du prêt (facultatif)', 'form.loanPrincipal': 'Capital initial emprunté', 'form.annualRate': 'Taux d’intérêt annuel (%)', 'form.extraPayment': 'Remboursement supplémentaire par échéance', 'form.extraPaymentHint': 'Déduit directement du capital pour réduire la durée du prêt.',
   'form.name': 'Nom', 'form.namePlaceholder': 'Netflix, Loyer, Crédit auto…', 'form.amount': 'Montant', 'form.billed': 'Fréquence', 'form.type': 'Type', 'form.dayOfMonth': 'Jour du mois', 'form.dayHint': 'Quand ça sort du compte',
   'form.dayPlaceholder': 'ex. 5', 'form.category': 'Catégorie', 'form.firstCharge': 'Premier prélèvement', 'form.fromMonth': 'À partir de', 'form.untilMonth': 'Jusqu’à', 'form.inclusive': 'Inclus', 'form.openEnded': 'Décoché = sans fin',
   'form.hasEnd': 'A un mois de fin', 'form.notePlaceholder': 'Fin de contrat, résilier avant…',
