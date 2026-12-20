@@ -80,9 +80,9 @@ test('upcoming payments do not include dates beyond the requested window', () =>
 
 test('upcoming payments support windows spanning several months', () => {
   const state = baseState({ recurring: [
-    recurring({ id: 'jan', dayOfMonth: 31 }),
-    recurring({ id: 'feb', startMonth: '2026-02', dayOfMonth: 15 }),
-    recurring({ id: 'mar', startMonth: '2026-03', dayOfMonth: 10 }),
+    recurring({ id: 'jan', dayOfMonth: 31, endMonth: '2026-01' }),
+    recurring({ id: 'feb', startMonth: '2026-02', endMonth: '2026-02', dayOfMonth: 15 }),
+    recurring({ id: 'mar', startMonth: '2026-03', endMonth: '2026-03', dayOfMonth: 10 }),
   ] })
   const result = upcomingPayments(state, 45, new Date(2026, 0, 30, 12))
   assert.deepEqual(result.map((entry) => [entry.monthKey, entry.day, entry.id]), [
