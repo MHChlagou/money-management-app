@@ -21,7 +21,7 @@ calcSource = calcSource
   .replace("from './i18n'", `from '${i18nUrl}'`)
   .replace("from './format'", `from '${formatUrl}'`)
   .replace("from './money.js'", `from '${moneyUrl}'`)
-const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance, allTransactions } = await import(dataUrl(calcSource))
+const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance, allTransactions, budgetAllowance, budgetStatus } = await import(dataUrl(calcSource))
 
 const baseState = (overrides = {}) => ({
   version: 3, currency: 'EUR', savingsGoalPct: 20, defaultSalary: 3000, theme: 'dark', language: 'en',
@@ -139,6 +139,34 @@ test('next charge respects paused items, anchored intervals and inclusive end mo
   assert.equal(nextCharge(item, '2026-05'), '2026-07')
   assert.equal(nextCharge(item, '2026-08'), null)
   assert.equal(nextCharge({ ...item, active: false }, '2026-01'), null)
+})
+
+test('rolls unused category budgets forward within the year and resets in January', () => {
+  const category = { id: 'home', name: 'Home', icon: '🏠', color: '#000000', budget: 100, rollover: true }
+  const state = baseState({
+    categories: [category],
+    months: {
+      '2026-01': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'jan', name: 'January spend', amount: 70, categoryId: 'home', date: '2026-01-10' }] },
+      '2026-02': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'feb', name: 'February spend', amount: 120, categoryId: 'home', date: '2026-02-10' }] },
+      '2026-03': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'mar', name: 'March spend', amount: 20, categoryId: 'home', date: '2026-03-10' }] },
+    },
+  })
+  assert.equal(budgetAllowance(state, category, '2026-03'), 110)
+  const status = budgetStatus(state, '2026-03')[0]
+  assert.equal(status.budget, 110)
+  assert.ok(Math.abs(status.share - (20 / 110)) < 0.000001)
+  assert.equal(budgetAllowance(state, category, '2027-01'), 100)
+})
+
+test('budget rollover never carries a deficit and is disabled by default', () => {
+  const rollover = { id: 'home', name: 'Home', icon: '🏠', color: '#000000', budget: 100, rollover: true }
+  const ordinary = { ...rollover, rollover: false }
+  const state = baseState({
+    categories: [rollover],
+    months: { '2026-01': { extraIncome: 0, overrides: {}, oneOffs: [{ id: 'jan', name: 'Overspend', amount: 150, categoryId: 'home', date: '2026-01-10' }] } },
+  })
+  assert.equal(budgetAllowance(state, rollover, '2026-02'), 100)
+  assert.equal(budgetAllowance(state, ordinary, '2026-02'), 100)
 })
 
 test('transaction export includes ledger movements and their account names', () => {
