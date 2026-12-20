@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend, ReferenceLine } from 'recharts'
 import type { CategoryTotal, TrendPoint } from '../lib/calc'
 import { formatMoney } from '../lib/format'
 import { formatMonth, monthName, splitKey } from '../lib/months'
@@ -111,6 +111,28 @@ export function CategoryDonut({ totals, currency }: { totals: CategoryTotal[]; c
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+
+/** Month-end net worth over time; negative balances remain visible below zero. */
+export function NetWorthChart({ points, currency }: { points: { key: string; netWorth: number }[]; currency: string }) {
+  const data = points.map((point) => ({ key: point.key, label: formatMonth(point.key, 'short'), netWorth: point.netWorth }))
+  return (
+    <div className="h-48 text-muted">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.15} />
+          <XAxis dataKey="label" tick={axisStyle} tickLine={false} axisLine={false} />
+          <YAxis tick={axisStyle} tickLine={false} axisLine={false} width={42} tickFormatter={shortNum} />
+          <ReferenceLine y={0} stroke="currentColor" strokeOpacity={0.35} />
+          <Tooltip content={<TooltipBox currency={currency} />} cursor={{ fill: 'currentColor', fillOpacity: 0.06 }} />
+          <Bar dataKey="netWorth" name={t('ins.netWorth')} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+            {data.map((point) => <Cell key={point.key} fill={point.netWorth < 0 ? EXPENSES : KEPT} fillOpacity={0.8} />)}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   )
 }
