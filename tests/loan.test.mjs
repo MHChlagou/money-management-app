@@ -51,3 +51,14 @@ test('rejects invalid loan inputs and payments that cannot amortize interest', (
   assert.throws(() => generateLoanSchedule({ principal: 1000, annualRatePct: 5, monthlyPayment: 100, extraPayment: -1, startMonth: '2026-01' }), /cannot be negative/)
   assert.throws(() => generateLoanSchedule({ principal: 1000, annualRatePct: 5, monthlyPayment: 100, startMonth: '2026-13' }), /YYYY-MM/)
 })
+
+
+test('includes optional upfront fees in total borrowing cost without changing amortization', () => {
+  const withoutFee = generateLoanSchedule({ principal: 1000, annualRatePct: 0, monthlyPayment: 300, startMonth: '2026-01' })
+  const withFee = generateLoanSchedule({ principal: 1000, annualRatePct: 0, monthlyPayment: 300, upfrontFee: 45.5, startMonth: '2026-01' })
+  assert.equal(withFee.totalFees, 45.5)
+  assert.equal(withFee.totalPaid, withoutFee.totalPaid)
+  assert.equal(withFee.totalCost, 1045.5)
+  assert.equal(withFee.totalInterest, withoutFee.totalInterest)
+  assert.throws(() => generateLoanSchedule({ principal: 1000, annualRatePct: 0, monthlyPayment: 300, upfrontFee: -1, startMonth: '2026-01' }), /fee cannot be negative/)
+})
