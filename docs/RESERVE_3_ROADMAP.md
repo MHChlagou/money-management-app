@@ -28,7 +28,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 ### 3.0.1 — Financial correctness
 - Adopt currency-aware minor units in domain calculations and input/output boundaries.
 - Add migration fixtures and automated regression tests for existing state versions (completed).
-- Add deterministic regression tests for recurring schedules, month boundaries, upcoming payments, savings contributions, credit schedules, and grouped financial totals.
+- [x] Add deterministic regression tests for recurring schedules, month boundaries, upcoming payments, savings contributions, credit schedules, grouped financial totals, multi-currency rounding, forecast lumps, and spending pace.
 - Upcoming-payment windows iterate across any number of months; category and daily savings aggregates use currency-aware arithmetic.
 - Internal transfers are deferred to the ledger milestone because the current model has no account-to-account transfer records.
 - Inject a clock into date-dependent calculation functions (completed).
