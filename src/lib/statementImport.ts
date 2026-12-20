@@ -1,6 +1,6 @@
 import type { LedgerTransaction } from './types'
 import { findDuplicateTransactions, LedgerError } from './ledger.js'
-import { fractionDigits, isValidAmount, roundMoney } from './money.js'
+import { isValidAmount, normalizeSeparators, roundMoney } from './money.js'
 
 export type StatementIssueReason = 'Invalid date' | 'Missing description' | 'Invalid or zero amount'
 
@@ -65,20 +65,7 @@ const parseAmount = (raw: string, currency: string): number => {
   let value = raw.replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, '-').replace(/[^\d.,()-]/g, '')
   const negative = (value.startsWith('(') && value.endsWith(')')) || value.endsWith('-')
   value = value.replace(/[()]|-$/g, '')
-  const dots = value.lastIndexOf('.'), commas = value.lastIndexOf(',')
-  const separators = (value.match(/[.,]/g) ?? []).length
-  if (separators === 1) {
-    const index = Math.max(dots, commas)
-    const after = value.length - index - 1
-    // Three digits after a lone separator are thousands, except in currencies with three decimals (TND).
-    value = after === 3 && fractionDigits(currency) !== 3 ? value.replace(/[.,]/, '') : value.replace(/[.,]/, '.')
-  } else if (separators > 1 && /^-?\d{1,3}(?:(?:,\d{3})+|(?:\.\d{3})+)$/.test(value)) {
-    value = value.replace(/[.,]/g, '')
-  } else if (separators > 1) {
-    const index = Math.max(dots, commas)
-    value = value.slice(0, index).replace(/[.,]/g, '') + '.' + value.slice(index + 1)
-  }
-  const amount = Number(value)
+  const amount = Number(normalizeSeparators(value, currency))
   if (!isValidAmount(amount)) return Number.NaN
   return negative ? -Math.abs(amount) : amount
 }
