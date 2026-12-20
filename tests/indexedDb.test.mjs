@@ -20,6 +20,10 @@ test('accepts only supported IndexedDB envelopes with v4 state', () => {
   assert.equal(isIndexedDbEnvelope(null), false)
   assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), version: 2 }), false)
   assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), state: { version: 3 } }), false)
+  assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), state: { ...state, recurring: {} } }), false)
+  assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), state: { ...state, months: [] } }), false)
+  assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), state: { ...state, ledger: {} } }), false)
+  assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), savedAt: 'not-a-date' }), false)
   assert.equal(isIndexedDbEnvelope({ format: 'other', version: 1, savedAt: 'now', state }), false)
 })
 
