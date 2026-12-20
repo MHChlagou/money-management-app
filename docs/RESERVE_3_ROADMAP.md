@@ -8,6 +8,7 @@ Reserve remains a static PWA hosted on GitHub Pages. The core product must not r
 - Automated Node.js tests for monetary conversion, arithmetic, zero-decimal currencies, and invalid values.
 - Versioned backup envelope for new exports.
 - Backward-compatible import of existing raw v1-v3 JSON backups.
+- Pure, independently tested v1-v3 state migrations, including free-text categories and the v1/v2 salary-zero distinction.
 - Import size limit (10 MiB), structural validation, month-key validation, and unsafe-property rejection.
 - CI workflow for pull requests and pushes to main: lint, tests, and production build.
 - GitHub Pages deployment remains unchanged and static.
@@ -20,9 +21,9 @@ The current localStorage store also remains the active persistence layer. Indexe
 ## Next implementation milestones
 ### 3.0.1 — Financial correctness
 - Adopt currency-aware minor units in domain calculations and input/output boundaries.
-- Add migration fixtures for existing backup versions.
+- Add migration fixtures and automated regression tests for existing state versions (completed).
 - Test recurring schedules, date boundaries, transfers, savings contributions, and loan schedules.
-- Inject a clock into date-dependent calculation functions.
+- Inject a clock into date-dependent calculation functions (completed).
 
 ### 3.1 — Ledger and accounts
 - Introduce immutable transaction records and account balances.
