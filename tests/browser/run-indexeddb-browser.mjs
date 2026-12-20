@@ -8,12 +8,18 @@ const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host
   stdio: 'ignore',
   env: process.env,
 })
-const stopServer = () => server.kill('SIGTERM')
+let browser
+let socket
+const stop = () => {
+  socket?.close()
+  browser?.kill('SIGTERM')
+  server.kill('SIGTERM')
+}
 
 try {
   let ready = false
   for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (server.exitCode !== null) throw new Error('Vite preview server exited before becoming ready')
+    if (server.exitCode !== null) throw new Error('Vite server exited before becoming ready')
     try {
       const response = await fetch('http://127.0.0.1:4173/tests/browser/indexeddb.html')
       if (response.ok) { ready = true; break }
@@ -22,35 +28,72 @@ try {
   }
   if (!ready) throw new Error('Vite server did not become ready')
 
-  const result = await new Promise((resolve, reject) => {
-    const browser = spawn(chrome, [
-      '--headless',
-      '--no-sandbox',
-      '--disable-gpu',
-      '--disable-dev-shm-usage',
-      '--virtual-time-budget=10000',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--user-data-dir=/tmp/reserve-indexeddb-browser-test',
-      '--dump-dom',
-      'http://127.0.0.1:4173/tests/browser/indexeddb.html',
-    ], { stdio: ['ignore', 'pipe', 'pipe'] })
-    let stdout = ''
-    let stderr = ''
-    browser.stdout.on('data', (chunk) => { stdout += chunk })
-    browser.stderr.on('data', (chunk) => { stderr += chunk })
-    const timeout = setTimeout(() => browser.kill('SIGKILL'), 20000)
-    browser.on('error', reject)
-    browser.on('close', (code) => {
-      clearTimeout(timeout)
-      if (code !== 0) return reject(new Error(`Chromium exited ${code}: ${stderr}`))
-      const status = /id="result"[^>]*data-status="([^"]+)"/.exec(stdout)?.[1]
-      const message = /<output[^>]*>([\s\S]*?)<\/output>/.exec(stdout)?.[1]?.replace(/<[^>]+>/g, '')
-      if (status !== 'passed') return reject(new Error(message || `Browser test status: ${status || 'missing'}; ${stderr}`))
-      resolve(message)
-    })
+  browser = spawn(chrome, [
+    '--headless',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--disable-dev-shm-usage',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=9222',
+    '--user-data-dir=/tmp/reserve-indexeddb-browser-test',
+    'http://127.0.0.1:4173/tests/browser/indexeddb.html',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] })
+
+  let browserError = ''
+  browser.stderr.on('data', (chunk) => { browserError += chunk })
+
+  let target
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (browser.exitCode !== null) throw new Error(`Chromium exited early: ${browserError}`)
+    try {
+      const response = await fetch('http://127.0.0.1:9222/json/list')
+      const targets = await response.json()
+      target = targets.find((item) => item.type === 'page' && item.url.includes('/tests/browser/indexeddb.html'))
+      if (target?.webSocketDebuggerUrl) break
+    } catch {}
+    await delay(100)
+  }
+  if (!target?.webSocketDebuggerUrl) throw new Error(`Chromium DevTools target did not become ready: ${browserError}`)
+
+  socket = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true })
+    socket.addEventListener('error', reject, { once: true })
   })
-  process.stdout.write(`${result}\n`)
+
+  let nextId = 0
+  const pending = new Map()
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data)
+    if (!message.id || !pending.has(message.id)) return
+    const { resolve, reject } = pending.get(message.id)
+    pending.delete(message.id)
+    if (message.error) reject(new Error(message.error.message))
+    else resolve(message.result)
+  })
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId
+    pending.set(id, { resolve, reject })
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+
+  await send('Runtime.enable')
+  let result
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const evaluation = await send('Runtime.evaluate', {
+      expression: '({ status: document.querySelector("#result")?.dataset.status, message: document.querySelector("#result")?.textContent })',
+      returnByValue: true,
+    })
+    result = evaluation.result?.value
+    if (result?.status === 'passed') break
+    if (result?.status === 'failed') throw new Error(result.message || 'Native IndexedDB browser checks failed')
+    await delay(100)
+  }
+  if (result?.status !== 'passed') {
+    throw new Error(`Browser checks timed out: ${result?.message || 'result element did not report success'}`)
+  }
+  process.stdout.write(`${result.message}\n`)
 } finally {
-  stopServer()
+  stop()
 }
