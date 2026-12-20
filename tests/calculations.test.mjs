@@ -78,6 +78,26 @@ test('upcoming payments do not include dates beyond the requested window', () =>
   assert.deepEqual(upcomingPayments(state, 7, new Date(2026, 0, 1, 12)), [])
 })
 
+test('upcoming payments support windows spanning several months', () => {
+  const state = baseState({ recurring: [
+    recurring({ id: 'jan', dayOfMonth: 31 }),
+    recurring({ id: 'feb', startMonth: '2026-02', dayOfMonth: 15 }),
+    recurring({ id: 'mar', startMonth: '2026-03', dayOfMonth: 10 }),
+  ] })
+  const result = upcomingPayments(state, 45, new Date(2026, 0, 30, 12))
+  assert.deepEqual(result.map((entry) => [entry.monthKey, entry.day, entry.id]), [
+    ['2026-01', 31, 'jan'],
+    ['2026-02', 15, 'feb'],
+    ['2026-03', 10, 'mar'],
+  ])
+})
+
+test('upcoming payment windows normalize negative and fractional day counts', () => {
+  const state = baseState({ recurring: [recurring({ dayOfMonth: 2 })] })
+  assert.deepEqual(upcomingPayments(state, -5, new Date(2026, 0, 1, 12)), [])
+  assert.deepEqual(upcomingPayments(state, 0.9, new Date(2026, 0, 1, 12)), [])
+})
+
 test('savings contributions calculate net monthly movement and balance', () => {
   const pot = { id: 'p1', name: 'Emergency', icon: '💰', color: '#000000', contributions: [
     { id: 'c1', date: '2026-02-02', amount: 250 },
