@@ -13,7 +13,7 @@ const { migrate } = await import(migrationsUrl)
 
 test('migrates v1 free-text categories and legacy salary semantics', () => {
   const state = migrate({ version: 1, recurring: [{ id: 'r1', name: 'Rent', amount: 900, category: 'Home costs' }], months: { '2024-01': { salary: 0, oneOffs: [{ id: 'e1', name: 'Repair', amount: 50, category: 'Car' }] } } })
-  assert.equal(state.version, 3)
+  assert.equal(state.version, 4)
   assert.equal(state.recurring[0].categoryId, 'home-costs')
   assert.equal(state.recurring[0].intervalMonths, 1)
   assert.equal(state.months['2024-01'].salary, undefined)
@@ -25,7 +25,7 @@ test('migrates v1 free-text categories and legacy salary semantics', () => {
 test('migrates v2 and preserves an explicitly configured zero salary', () => {
   const state = migrate({ version: 2, months: { '2024-02': { salary: 0 } } })
   assert.equal(state.months['2024-02'].salary, 0)
-  assert.equal(state.version, 3)
+  assert.equal(state.version, 4)
 })
 
 test('normalizes incomplete legacy records and supplies defaults', () => {
@@ -50,7 +50,33 @@ test('preserves current v3 category ids and settings', () => {
 
 test('treats an unversioned object as legacy and defaults a fresh install to not onboarded', () => {
   const state = migrate({})
-  assert.equal(state.version, 3)
+  assert.equal(state.version, 4)
   assert.equal(state.onboarded, false)
   assert.equal(state.currency, 'EUR')
+})
+
+test('upgrades v3 data with empty accounts and ledger without changing legacy budgets', () => {
+  const state = migrate({
+    version: 3,
+    currency: 'EUR',
+    defaultSalary: 2400,
+    recurring: [{ id: 'rent', name: 'Rent', amount: 800, kind: 'bill', categoryId: 'housing', startMonth: '2026-01', intervalMonths: 1, active: true }],
+    months: { '2026-02': { salary: 2300, extraIncome: 50, overrides: {}, oneOffs: [] } },
+    pots: [],
+  })
+  assert.equal(state.version, 4)
+  assert.deepEqual(state.accounts, [])
+  assert.deepEqual(state.ledger, [])
+  assert.equal(state.defaultSalary, 2400)
+  assert.equal(state.months['2026-02'].salary, 2300)
+  assert.equal(state.recurring[0].amount, 800)
+})
+
+test('preserves v4 accounts and ledger records during migration', () => {
+  const account = { id: 'bank-1', name: 'Main bank', type: 'bank', openingBalance: 1200, createdAt: '2026-01-01T00:00:00.000Z' }
+  const transaction = { id: 'tx-1', accountId: 'bank-1', date: '2026-02-01', amount: 100, type: 'income', description: 'Salary', createdAt: '2026-02-01T08:00:00.000Z' }
+  const state = migrate({ version: 4, accounts: [account], ledger: [transaction] })
+  assert.deepEqual(state.accounts, [account])
+  assert.deepEqual(state.ledger, [transaction])
+  assert.equal(state.version, 4)
 })
