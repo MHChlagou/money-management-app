@@ -146,6 +146,45 @@ export const budgetStatus = (state: AppState, key: string): CategoryTotal[] => {
     .sort((a, b) => b.share - a.share)
 }
 
+
+
+export interface AnnualBudgetTotal {
+  category: Category
+  annualBudget: number
+  budgetToDate: number
+  spentToDate: number
+  projectedAnnualSpend: number
+  projectedVariance: number
+  monthsElapsed: number
+}
+
+/** Year-to-date category budgets and a straight-line full-year spending projection. */
+export const annualBudgetStatus = (state: AppState, year: number, throughMonth = 12): AnnualBudgetTotal[] => {
+  const elapsed = Number.isFinite(throughMonth) ? Math.max(1, Math.min(12, Math.floor(throughMonth))) : 12
+  const keys = monthsOfYear(year)
+  return state.categories
+    .filter((category) => (category.budget ?? 0) > 0)
+    .map((category) => {
+      const allowances = keys.map((key) => budgetAllowance(state, category, key))
+      const spent = keys.slice(0, elapsed).map((key) =>
+        byCategory(state, key).find((entry) => entry.category.id === category.id)?.amount ?? 0)
+      const annualBudget = sumMoney(allowances, state.currency)
+      const budgetToDate = sumMoney(allowances.slice(0, elapsed), state.currency)
+      const spentToDate = sumMoney(spent, state.currency)
+      const projectedAnnualSpend = roundMoney((spentToDate / elapsed) * 12, state.currency)
+      return {
+        category,
+        annualBudget,
+        budgetToDate,
+        spentToDate,
+        projectedAnnualSpend,
+        projectedVariance: subtractMoney(projectedAnnualSpend, annualBudget, state.currency),
+        monthsElapsed: elapsed,
+      }
+    })
+    .sort((a, b) => b.projectedVariance - a.projectedVariance)
+}
+
 /** Emergency savings coverage based on marked emergency pots and essential-category spending in completed prior months. */
 export const emergencyFundCoverage = (state: AppState, endMonth: string, lookbackMonths = 3) => {
   const lookback = Number.isFinite(lookbackMonths) ? Math.max(1, Math.min(24, Math.floor(lookbackMonths))) : 3
