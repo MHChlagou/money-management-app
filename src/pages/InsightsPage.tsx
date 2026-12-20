@@ -7,7 +7,7 @@ import { ForecastList } from '../components/Forecast'
 import { PaceNeedle, ReserveGauge, StatCard } from '../components/StatCard'
 import { CategoryDonut, TrendChart, YearChart } from '../components/charts'
 import { useAppState } from '../lib/store'
-import { budgetStatus, byKind, categoryDeltas, emergencyFundCoverage, forecast, potBalance, resolveLines, summarize, totalSaved, trend, yearTrend } from '../lib/calc'
+import { annualBudgetStatus, budgetStatus, byKind, categoryDeltas, emergencyFundCoverage, forecast, potBalance, resolveLines, summarize, totalSaved, trend, yearTrend } from '../lib/calc'
 import { suggestions, type Severity } from '../lib/insights'
 import { formatMoney, formatPct } from '../lib/format'
 import { currentMonthKey, formatMonth, shiftMonth, splitKey } from '../lib/months'
@@ -31,6 +31,7 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
   const tips = suggestions(state, monthKey)
   const cats = categoryDeltas(state, monthKey)
   const budgets = budgetStatus(state, monthKey)
+  const annualBudgets = annualBudgetStatus(state, splitKey(monthKey).year, splitKey(monthKey).month)
   const emergency = emergencyFundCoverage(state, monthKey)
   const hasEmergencySetup = state.pots.some((pot) => pot.isEmergencyFund) && state.categories.some((category) => category.essential)
   const points = trend(state, monthKey, 6)
@@ -164,7 +165,34 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
             </Card>
           )}
 
-          <Card className="order-3">
+          {annualBudgets.length > 0 && (
+            <Card className="order-3">
+              <SectionTitle sub={t('ins.annualBudgetSub', { year: splitKey(monthKey).year })}>{t('ins.annualBudget')}</SectionTitle>
+              <ul className="space-y-4">
+                {annualBudgets.map((item) => {
+                  const over = item.spentToDate > item.budgetToDate
+                  const projectedOver = item.projectedVariance > 0
+                  return (
+                    <li key={item.category.id}>
+                      <div className="flex items-center gap-2.5 text-sm">
+                        <CategoryDot icon={item.category.icon} color={item.category.color} size="sm" />
+                        <span className="min-w-0 flex-1 truncate font-medium">{item.category.name}</span>
+                        <span className={cx('shrink-0', over && 'text-ebb-600 dark:text-ebb-300')}><Money>{money(item.spentToDate, true)}</Money> <span className="text-muted">{t('ins.of')} {money(item.budgetToDate, true)}</span></span>
+                      </div>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-sunk">
+                        <div className={cx('h-full origin-left rounded-full', over ? 'bg-ebb-500' : 'bg-tide-400')} style={{ transform: `scaleX(${item.budgetToDate > 0 ? Math.min(1, item.spentToDate / item.budgetToDate) : 0})` }} />
+                      </div>
+                      <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-[12px] text-muted">
+                        <span>{t('ins.projectedSpend', { amount: money(item.projectedAnnualSpend, true) })}</span>
+                        <span className={projectedOver ? 'text-ebb-600 dark:text-ebb-300' : 'text-tide-700 dark:text-tide-300'}>{projectedOver ? t('ins.projectedOver', { amount: money(item.projectedVariance, true) }) : t('ins.projectedUnder', { amount: money(Math.abs(item.projectedVariance), true) })}</span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
+          )}
+          <Card className="order-4">
             <SectionTitle sub={t('ins.emergencySub')}>{t('ins.emergencyTitle')}</SectionTitle>
             {!hasEmergencySetup ? <Empty>{t('ins.emergencyMissing')}</Empty> : (
               <div className="space-y-3">
@@ -177,7 +205,7 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
             )}
           </Card>
 
-          <Card className="order-4">
+          <Card className="order-5">
             <SectionTitle sub={t('ins.byCategorySub')}>{t('ins.byCategory')}</SectionTitle>
             {cats.length === 0 ? <Empty>{t('ins.noExpenses')}</Empty> : (
               <>
@@ -207,7 +235,7 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
           </Card>
 
           {state.pots.length > 0 && (
-            <Card className="order-6">
+            <Card className="order-7">
               <SectionTitle sub={t('savings.yearAside', { amount: money(yearSetAside, true), year: splitKey(monthKey).year })}>{t('savings.title')}</SectionTitle>
               <div className="mb-4 flex flex-wrap items-baseline gap-x-2">
                 <Money className="text-3xl tracking-[-0.02em]">{money(saved)}</Money>
