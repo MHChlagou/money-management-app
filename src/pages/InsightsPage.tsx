@@ -5,8 +5,9 @@ import { MonthNav } from '../components/MonthNav'
 import { MonthSwap } from '../components/MonthSwap'
 import { ForecastList } from '../components/Forecast'
 import { PaceNeedle, ReserveGauge, StatCard } from '../components/StatCard'
-import { CategoryDonut, TrendChart, YearChart } from '../components/charts'
+import { CategoryDonut, NetWorthChart, TrendChart, YearChart } from '../components/charts'
 import { useAppState } from '../lib/store'
+import { netWorthTrend } from '../lib/ledger'
 import { annualBudgetStatus, budgetStatus, byKind, categoryDeltas, emergencyFundCoverage, forecast, potBalance, resolveLines, summarize, totalSaved, trend, yearTrend } from '../lib/calc'
 import { suggestions, type Severity } from '../lib/insights'
 import { formatMoney, formatPct } from '../lib/format'
@@ -33,6 +34,7 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
   const budgets = budgetStatus(state, monthKey)
   const annualBudgets = annualBudgetStatus(state, splitKey(monthKey).year, splitKey(monthKey).month)
   const emergency = emergencyFundCoverage(state, monthKey)
+  const netWorthPoints = netWorthTrend(state.accounts, state.ledger, monthKey, 6, state.currency)
   const hasEmergencySetup = state.pots.some((pot) => pot.isEmergencyFund) && state.categories.some((category) => category.essential)
   const points = trend(state, monthKey, 6)
   const year = yearTrend(state, monthKey)
@@ -202,6 +204,25 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
                 </div>
                 <div className="flex justify-between border-t border-hairline pt-3 text-sm"><span className="text-muted">{t('ins.essentialMonthly')}</span><Money>{money(emergency.monthlyEssentialSpend, true)}</Money></div>
               </div>
+            )}
+          </Card>
+
+          <Card className="order-6">
+            <SectionTitle sub={t('ins.netWorthTrendSub')}>{t('ins.netWorthTrend')}</SectionTitle>
+            {state.accounts.length === 0 ? <Empty>{t('ins.netWorthMissing')}</Empty> : (
+              <>
+                <NetWorthChart points={netWorthPoints} currency={state.currency} />
+                <ul className="mt-2 divide-y divide-hairline text-sm">
+                  {netWorthPoints.slice().reverse().map((point) => (
+                    <li key={point.key} className="flex items-center gap-2 py-2">
+                      <span className="min-w-0 flex-1 text-muted">{formatMonth(point.key, 'short')}</span>
+                      <span className="text-right text-muted">{t('ins.assets')} <Money>{money(point.assets, true)}</Money></span>
+                      <span className="text-right text-muted">{t('ins.liabilities')} <Money>{money(point.liabilities, true)}</Money></span>
+                      <span className="min-w-[5rem] text-right font-semibold"><Money>{money(point.netWorth, true)}</Money></span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </Card>
 
