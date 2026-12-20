@@ -9,7 +9,7 @@ import { setState, useAppState } from '../lib/store'
 import type { AccountType, LedgerTransaction } from '../lib/types'
 import { useT, type Key } from '../lib/i18n'
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 
 export function AccountsPage() {
   const state = useAppState()
@@ -29,6 +29,7 @@ export function AccountsPage() {
   const [error, setError] = useState('')
 
   const activeAccounts = state.accounts.filter((account) => !account.archived)
+  const archivedAccounts = state.accounts.filter((account) => account.archived)
   const currentAccount = activeAccounts.find((account) => account.id === selected) ?? activeAccounts[0]
   const recent = [...state.ledger].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 12)
 
@@ -79,6 +80,8 @@ export function AccountsPage() {
     } catch (e) { setError((e as Error).message) }
   }
 
+  const restore = (id: string) => setState((s) => ({ ...s, accounts: s.accounts.map((account) => account.id === id ? { ...account, archived: false } : account) }))
+
   const archive = (id: string) => {
     setState((s) => ({ ...s, accounts: s.accounts.map((account) => account.id === id ? { ...account, archived: true } : account) }))
     setError('')
@@ -110,6 +113,18 @@ export function AccountsPage() {
           </div>
         )}
       </section>
+
+      {archivedAccounts.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-semibold">{t('accounts.archived')}</h2>
+          <Card className="divide-y divide-hairline !p-0">
+            {archivedAccounts.map((account) => <div key={account.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0"><p className="truncate text-sm font-medium">{account.name}</p><p className="text-xs text-muted">{formatMoney(accountBalance(account, state.ledger, state.currency), state.currency)}</p></div>
+              <button className="text-xs font-medium text-tide-700 underline underline-offset-4 dark:text-tide-300" onClick={() => restore(account.id)}>{t('accounts.restore')}</button>
+            </div>)}
+          </Card>
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
