@@ -101,3 +101,20 @@ test('does not attempt IndexedDB persistence for unsupported state or missing fa
   assert.equal(await mirrorStateToIndexedDB(state, null), false)
   assert.equal(await mirrorStateToIndexedDB({ ...state, version: 3 }, fakeIndexedDb()), false)
 })
+
+test('reads an existing valid snapshot for explicit recovery', async () => {
+  const { readIndexedDbSnapshot } = await import('../src/lib/indexedDb.js')
+  const factory = fakeIndexedDb()
+  assert.equal(await mirrorStateToIndexedDB(state, factory), true)
+  const snapshot = await readIndexedDbSnapshot(factory)
+  assert.equal(snapshot?.format, 'monthly-money-indexeddb')
+  assert.deepEqual(snapshot?.state, state)
+})
+
+test('returns no recovery snapshot when IndexedDB is unavailable or the stored value is invalid', async () => {
+  const { readIndexedDbSnapshot } = await import('../src/lib/indexedDb.js')
+  assert.equal(await readIndexedDbSnapshot(null), null)
+  const factory = fakeIndexedDb()
+  factory.records.set('app-state', { format: 'wrong', version: 1, savedAt: 'now', state })
+  assert.equal(await readIndexedDbSnapshot(factory), null)
+})
