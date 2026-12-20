@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createIndexedDbEnvelope, isIndexedDbEnvelope, mirrorStateToIndexedDB } from '../src/lib/indexedDb.js'
 
-const state = { version: 4, currency: 'EUR', months: {}, accounts: [], ledger: [] }
+const state = { version: 4, currency: 'EUR', recurring: [], months: {}, categories: [], pots: [], accounts: [], ledger: [] }
 
 test('creates a versioned IndexedDB envelope without mutating the app state', () => {
   const envelope = createIndexedDbEnvelope(state, '2026-12-20T12:00:00.000Z')
