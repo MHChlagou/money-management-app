@@ -141,9 +141,10 @@ function PotForm({ initial, onSave, onDelete, onCancel }: { initial?: SavingsPot
   const [icon, setIcon] = useState(initial?.icon ?? '🐷')
   const [color, setColor] = useState(initial?.color ?? CATEGORY_COLORS[2])
   const [target, setTarget] = useState(initial?.target ? String(initial.target) : '')
+  const [isEmergencyFund, setIsEmergencyFund] = useState(initial?.isEmergencyFund ?? false)
   const valid = name.trim().length > 0
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: name.trim(), icon, color, target: parseAmount(target) > 0 ? parseAmount(target) : undefined, contributions: initial?.contributions ?? [] }) }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ id: initial?.id ?? newId(), name: name.trim(), icon, color, target: parseAmount(target) > 0 ? parseAmount(target) : undefined, isEmergencyFund: isEmergencyFund || undefined, contributions: initial?.contributions ?? [] }) }} className="space-y-4">
       <div className="flex items-center gap-3">
         <CategoryDot icon={icon} color={color} size="lg" />
         <Field label={t('cat.name')}><Input value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder={t('savings.potName')} /></Field>
@@ -159,6 +160,7 @@ function PotForm({ initial, onSave, onDelete, onCancel }: { initial?: SavingsPot
         </div>
       </Field>
       <Field label={t('savings.target')} hint={t('savings.targetHint')}><AmountInput value={target} onChange={setTarget} /></Field>
+      <label className="flex items-start gap-2 text-sm text-ink/80"><input type="checkbox" checked={isEmergencyFund} onChange={(e) => setIsEmergencyFund(e.target.checked)} className="mt-0.5 size-4 accent-tide-600" /><span>{t('savings.emergencyFund')}</span></label>
       <div className="flex items-center justify-between gap-2 pt-2">
         {onDelete ? <IconButton label={t('savings.deletePot')} className="text-ebb-600" onClick={onDelete}><Trash2 size={18} /></IconButton> : <span />}
         <div className="flex gap-2">
