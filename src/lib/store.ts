@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_CATEGORIES, emptyMonth, emptyState, type AppState, type Category, type MonthRecord, type OneOffExpense } from './types'
+import { emptyMonth, emptyState, type AppState, type MonthRecord, type OneOffExpense } from './types'
 import { migrate } from './migrations'
+export { migrate } from './migrations'
 
 /**
  * A tiny external store persisted to localStorage.
