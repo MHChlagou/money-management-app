@@ -71,3 +71,52 @@ export const createTransfer = (
 /** Balance is opening balance plus every signed movement posted to that account. */
 export const accountBalance = (account: Account, ledger: LedgerTransaction[], currency = 'EUR') =>
   addMoney(account.openingBalance, sumMoney(ledger.filter((entry) => entry.accountId === account.id).map((entry) => entry.amount), currency), currency)
+
+/** Finds incoming rows that already exist for the same account, date, signed amount, type and normalized description. */
+export const findDuplicateTransactions = (
+  existing: LedgerTransaction[],
+  incoming: LedgerTransaction[],
+  currency = 'EUR',
+): LedgerTransaction[] => {
+  const key = (entry: LedgerTransaction) => [
+    entry.accountId, entry.date, roundMoney(entry.amount, currency).toString(),
+    entry.type, entry.description.trim().toLowerCase().replace(/\\s+/g, ' '),
+  ].join('|')
+  const known = new Set(existing.map(key))
+  const seen = new Set<string>()
+  return incoming.filter((entry) => {
+    const fingerprint = key(entry)
+    if (known.has(fingerprint) || seen.has(fingerprint)) return true
+    seen.add(fingerprint)
+    return false
+  })
+}
+
+/** Reconciles a ledger balance to a statement by appending an explicit adjustment when needed. */
+export const reconcileAccount = (
+  accounts: Account[],
+  ledger: LedgerTransaction[],
+  input: {
+    accountId: string
+    statementBalance: number
+    date: string
+    createdAt: string
+    transactionId: string
+  },
+  currency = 'EUR',
+) => {
+  const account = requireAccount(accounts, input.accountId)
+  const currentBalance = accountBalance(account, ledger, currency)
+  const difference = roundMoney(input.statementBalance - currentBalance, currency)
+  if (difference === 0) return { ledger, currentBalance, statementBalance: roundMoney(input.statementBalance, currency), difference, adjusted: false }
+  const nextLedger = appendLedgerTransaction(accounts, ledger, {
+    id: input.transactionId,
+    accountId: input.accountId,
+    date: input.date,
+    amount: difference,
+    type: 'adjustment',
+    description: 'Balance reconciliation',
+    createdAt: input.createdAt,
+  }, currency)
+  return { ledger: nextLedger, currentBalance, statementBalance: roundMoney(input.statementBalance, currency), difference, adjusted: true }
+}
