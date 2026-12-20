@@ -1,3 +1,5 @@
+import { mirrorStateToIndexedDB, readIndexedDbSnapshot } from '../../src/lib/indexedDb.js'
+
 const output = document.querySelector('#result')
 const databaseName = 'reserve-quota-integration'
 const chunkSize = 64 * 1024
@@ -60,13 +62,36 @@ const run = async () => {
   }
 
   await deleteDatabase()
+  const appState = {
+    version: 4,
+    currency: 'EUR',
+    recurring: [],
+    months: {},
+    categories: [],
+    pots: [],
+    accounts: [],
+    ledger: [],
+  }
+  const mirrored = await mirrorStateToIndexedDB(appState, indexedDB)
+  if (mirrored !== false) {
+    await new Promise((resolve) => {
+      const request = indexedDB.deleteDatabase('monthly-money')
+      request.onsuccess = resolve
+      request.onerror = resolve
+      request.onblocked = resolve
+    })
+    throw new Error('Application mirror unexpectedly succeeded despite the enforced quota')
+  }
+  if (await readIndexedDbSnapshot(indexedDB) !== null) {
+    throw new Error('Failed mirror left a snapshot that could be offered for recovery')
+  }
   const persisted = await navigator.storage.persisted().catch(() => false)
-  return { quota: estimate.quota, usage: estimate.usage || 0, written, bytesBeforeFailure: written * chunkSize, persisted }
+  return { quota: estimate.quota, usage: estimate.usage || 0, written, bytesBeforeFailure: written * chunkSize, persisted, mirrorGraceful: true }
 }
 
 run().then((result) => {
   output.dataset.status = 'passed'
-  output.textContent = `PASS: native IndexedDB raised QuotaExceededError after ${result.bytesBeforeFailure} bytes; quota=${result.quota}, usage=${result.usage}, persistent=${result.persisted}`
+  output.textContent = `PASS: native IndexedDB raised QuotaExceededError after ${result.bytesBeforeFailure} bytes; quota=${result.quota}, usage=${result.usage}, persistent=${result.persisted}, appMirrorGraceful=${result.mirrorGraceful}`
 }).catch((error) => {
   output.dataset.status = 'failed'
   output.textContent = `FAIL: ${error?.stack || error}`
