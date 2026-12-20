@@ -78,6 +78,10 @@ export default function App() {
         <main className="mx-auto w-full min-w-0 max-w-[1180px] flex-1 px-4 pb-36 pt-[calc(0.75rem+env(safe-area-inset-top))] md:px-8 md:pb-14 md:pt-8 xl:px-12" {...swipe}>
           <TopBar onSearch={() => setPaletteOpen(true)} />
           {storageStatus === 'error' && <div role="alert" className="mb-4 rounded-xl border border-ebb-500/30 bg-ebb-50 px-4 py-3 text-sm text-ebb-800 dark:bg-ebb-400/10 dark:text-ebb-200">{t('storage.saveFailed')}</div>}
+          {storageStatus === 'recovery' && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ebb-500/30 bg-ebb-50 px-4 py-3 text-sm text-ebb-800 dark:bg-ebb-400/10 dark:text-ebb-200">
+            <span>{t('storage.recoveryNeeded')}</span>
+            <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setTab('settings')}>{t('storage.openRecovery')}</button>
+          </div>}
           <InstallBanner />
           {/* Re-keyed per tab: a short fade marks the switch without moving anything. */}
           <div key={tab} className="animate-page-in">
