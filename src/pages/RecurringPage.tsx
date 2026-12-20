@@ -20,7 +20,7 @@ const loanProjection = (item: RecurringItem, currency: string) => {
   try {
     return generateLoanSchedule({
       principal: item.loanPrincipal, annualRatePct: item.annualRatePct, monthlyPayment: item.amount,
-      extraPayment: item.extraPayment, startMonth: item.startMonth, dayOfMonth: item.dayOfMonth,
+      extraPayment: item.extraPayment, upfrontFee: item.loanFee, startMonth: item.startMonth, dayOfMonth: item.dayOfMonth,
       intervalMonths: item.intervalMonths, currency,
     })
   } catch { return null }
@@ -134,7 +134,7 @@ export function RecurringPage() {
                         </button>
                       </div>
                       {loan && (
-                        <p className="ml-13 mt-2 text-[12px] text-muted">{t('rec.loanSummary', { interest: money(loan.totalInterest, true), count: loan.installmentCount, payoff: loan.payoffDate ? formatDay(loan.payoffDate) : '' })}</p>
+                        <p className="ml-13 mt-2 text-[12px] text-muted">{t('rec.loanSummary', { interest: money(loan.totalInterest, true), cost: money(loan.totalCost, true), count: loan.installmentCount, payoff: loan.payoffDate ? formatDay(loan.payoffDate) : '' })}</p>
                       )}
                       {credit && (
                         <div className="ml-13 mt-2.5 mr-12">
