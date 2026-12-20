@@ -63,7 +63,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Added a historical month-end net-worth trend, accounting for account creation dates and signed ledger movements, with a bilingual chart and assets/debt breakdown.
 - Manual ledger movements can be categorized for later spending analysis.
 - Added optional monthly category-budget rollover, with deficit protection and a January reset.
-- Added optional loan amortization inputs (principal, annual rate, extra installment payment) and a deterministic payoff schedule with total interest and payoff date.
+- Added optional loan amortization inputs (principal, annual rate, extra installment payment, upfront fees) and a deterministic payoff schedule with interest, total borrowing cost, and payoff date.
 - Added emergency-fund coverage estimates using user-marked essential categories, designated savings pots, and the previous three completed months.
 - Added annual budget outlook with year-to-date actuals and full-year projection; rollover is not double-counted.
 - Model loans with principal, interest rate, payment schedule, fees, and early repayment.
