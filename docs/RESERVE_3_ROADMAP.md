@@ -18,6 +18,7 @@ Reserve remains a static PWA hosted on GitHub Pages. The core product must not r
 - Added a versioned IndexedDB snapshot repository with schema creation, ordered writes, and read-after-write verification.
 - Existing localStorage remains the sole source of truth; valid loaded state, successful localStorage saves, and cross-tab updates are mirrored asynchronously to IndexedDB.
 - Startup never seeds IndexedDB from empty defaults or unreadable/corrupt localStorage, preserving any older recovery snapshot.
+- Migrated localStorage state is domain-validated before it can seed the IndexedDB shadow copy; malformed persisted records enter recovery mode instead.
 - If localStorage is unreadable, writes are held in memory until the user explicitly restores, imports, or resets data; a recovery banner links to Settings.
 - IndexedDB failures never block a save, change the UI state, or disable offline use.
 - No automatic IndexedDB-to-app restore or storage cutover is enabled yet. A later milestone must add full round-trip fixtures, recovery UX, and rollback tests before any adapter switch.
@@ -60,6 +61,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 - [x] Prevent empty or invalid localStorage bootstrap from overwriting an existing IndexedDB recovery snapshot.
 - [x] Hold writes while recovery is pending and expose a bilingual recovery banner with a direct Settings link.
 - [x] Add migration purity and v4 idempotence regression tests.
+- [x] Validate migrated localStorage data before mirroring so malformed records cannot replace a known-good recovery snapshot.
 - [x] Add a native Chromium IndexedDB integration job covering schema upgrade, write/read verification, fresh-connection recovery reads, and deleted-database recovery behavior.
 - [ ] Validate browser-specific storage eviction/quota behavior across supported browsers.
 - [ ] Switch the active adapter only after full migration and rollback tests pass.
