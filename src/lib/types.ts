@@ -12,6 +12,8 @@ export interface Category {
   budget?: number
   /** Carry unused monthly budget into the following months of the same calendar year. */
   rollover?: boolean
+  /** Include spending in the emergency-fund coverage estimate. */
+  essential?: boolean
 }
 
 export interface RecurringItem {
@@ -78,6 +80,8 @@ export interface SavingsPot {
   color: string
   /** Optional target amount to reach. */
   target?: number
+  /** Include this pot in the emergency-fund reserve. */
+  isEmergencyFund?: boolean
   contributions: Contribution[]
 }
 
