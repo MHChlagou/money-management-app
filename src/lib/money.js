@@ -16,7 +16,9 @@ export function fractionDigits(currency = 'EUR') {
 export function toMinorUnits(amount, currency = 'EUR') {
   if (!Number.isFinite(amount)) throw new TypeError('Money amount must be a finite number')
   const factor = 10 ** fractionDigits(currency)
-  return Math.round((amount + Number.EPSILON) * factor)
+  const units = Math.sign(amount) * Math.round((Math.abs(amount) + Number.EPSILON) * factor)
+  if (!Number.isSafeInteger(units)) throw new RangeError('Money amount exceeds the safe integer range')
+  return units
 }
 
 export function fromMinorUnits(units, currency = 'EUR') {
