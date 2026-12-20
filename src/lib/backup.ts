@@ -15,7 +15,7 @@ type BackupEnvelope = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const assertSafeRecord = (value: unknown, path: string): asserts value is Record<string, unknown> => {
+const assertSafeRecord: (value: unknown, path: string) => asserts value is Record<string, unknown> = (value, path) => {
   if (!isRecord(value)) throw new Error(`Invalid backup: ${path} must be an object`)
   for (const key of Object.keys(value)) {
     if (key === '__proto__' || key === 'prototype' || key === 'constructor') {
