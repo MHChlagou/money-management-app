@@ -60,10 +60,10 @@ export function RecurringPage() {
 
   const isLive = (r: RecurringItem) => r.active && r.startMonth <= now && (!r.endMonth || r.endMonth >= now)
   const live = state.recurring.filter(isLive)
-  const monthlyEq = live.reduce((a, r) => a + monthlyEquivalent(r), 0)
+  const monthlyEq = live.reduce((a, r) => a + monthlyEquivalent(r, state.currency), 0)
   const q = query.trim().toLowerCase()
   const visible = q ? state.recurring.filter((r) => r.name.toLowerCase().includes(q) || categoryById(state, r.categoryId).name.toLowerCase().includes(q)) : state.recurring
-  const subsEq = live.filter((r) => r.kind === 'subscription').reduce((a, r) => a + monthlyEquivalent(r), 0)
+  const subsEq = live.filter((r) => r.kind === 'subscription').reduce((a, r) => a + monthlyEquivalent(r, state.currency), 0)
   const endingSoon = live.filter((r) => r.endMonth && r.endMonth <= shiftMonth(now, 3)).length
   const next = upcomingPayments(state, 31)[0]
 
@@ -99,13 +99,13 @@ export function RecurringPage() {
           if (items.length === 0) return null
           return (
             <Card key={kind} className="mb-4 break-inside-avoid lg:mb-6">
-              <SectionTitle sub={t('common.aboutPerMonth', { amount: money(items.filter(isLive).reduce((a, r) => a + monthlyEquivalent(r), 0), true) })}>{kindLabel(kind, true)}</SectionTitle>
+              <SectionTitle sub={t('common.aboutPerMonth', { amount: money(items.filter(isLive).reduce((a, r) => a + monthlyEquivalent(r, state.currency), 0), true) })}>{kindLabel(kind, true)}</SectionTitle>
               <ul className="-my-1 divide-y divide-hairline">
                 {items.map((r) => {
                   const c = categoryById(state, r.categoryId)
                   const chargedNow = appliesToMonth(r, now)
                   const next = r.intervalMonths > 1 ? nextCharge(r, now) : null
-                  const credit = kind === 'credit' ? creditProgress(r, now) : null
+                  const credit = kind === 'credit' ? creditProgress(r, now, state.currency) : null
                   const loan = kind === 'credit' ? loanProjection(r, state.currency) : null
                   return (
                     <li key={r.id} className={cx('py-3', !r.active && 'opacity-55')}>
@@ -126,7 +126,7 @@ export function RecurringPage() {
                           </div>
                           <div className="shrink-0 text-right">
                             <Money>{fit(r.amount)}</Money>
-                            {r.intervalMonths > 1 && <div className="whitespace-nowrap text-[11px] text-muted">{t('common.perMonth', { amount: money(monthlyEquivalent(r), true) })}</div>}
+                            {r.intervalMonths > 1 && <div className="whitespace-nowrap text-[11px] text-muted">{t('common.perMonth', { amount: money(monthlyEquivalent(r, state.currency), true) })}</div>}
                           </div>
                         </button>
                         <button onClick={() => toggle(r)} className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-[transform,background-color] duration-150 ease-ui after:absolute after:-inset-1 after:content-[''] hover:bg-sunk hover:text-ink active:scale-[0.92] max-[359px]:hidden" aria-label={r.active ? t('rec.pauseA', { name: r.name }) : t('rec.resumeA', { name: r.name })} title={r.active ? t('rec.pause') : t('rec.resume')}>
