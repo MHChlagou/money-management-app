@@ -10,13 +10,24 @@ export const createIndexedDbEnvelope = (state, savedAt = new Date().toISOString(
   state,
 })
 
-export const isIndexedDbEnvelope = (value) =>
-  Boolean(value && typeof value === 'object' &&
-    value.format === 'monthly-money-indexeddb' &&
-    value.version === 1 &&
-    typeof value.savedAt === 'string' &&
-    value.state && typeof value.state === 'object' &&
-    value.state.version === 4)
+const isRecord = (value) => Boolean(value && typeof value === 'object' && !Array.isArray(value))
+const isIsoTimestamp = (value) => typeof value === 'string' &&
+  !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value
+
+export const isIndexedDbEnvelope = (value) => {
+  if (!isRecord(value) ||
+      value.format !== 'monthly-money-indexeddb' ||
+      value.version !== 1 ||
+      !isIsoTimestamp(value.savedAt) ||
+      !isRecord(value.state) ||
+      value.state.version !== 4 ||
+      !Array.isArray(value.state.recurring) ||
+      !isRecord(value.state.months)) return false
+  for (const key of ['categories', 'pots', 'accounts', 'ledger']) {
+    if (value.state[key] !== undefined && !Array.isArray(value.state[key])) return false
+  }
+  return true
+}
 
 const openDatabase = (factory) => new Promise((resolve, reject) => {
   const request = factory.open(DATABASE_NAME, DATABASE_VERSION)
