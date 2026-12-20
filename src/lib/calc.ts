@@ -348,8 +348,16 @@ export const allTransactions = (state: AppState, now = new Date()) => {
   const last = candidates[candidates.length - 1] ?? nowKey
   const span = Math.min(120, monthsBetween(first, last))
   const sorted = Array.from({ length: span + 1 }, (_, i) => shiftMonthKey(first, i))
-  const rows: { month: string; date: string; name: string; category: string; type: 'recurring' | 'one-off' | 'savings'; amount: number }[] = []
+  const rows: { month: string; date: string; name: string; category: string; type: 'recurring' | 'one-off' | 'savings' | 'income' | 'expense' | 'transfer' | 'adjustment'; amount: number; account?: string }[] = []
   state.pots.forEach((p) => p.contributions.forEach((c) => rows.push({ month: c.date.slice(0, 7), date: c.date, name: c.note ? `${p.name}: ${c.note}` : p.name, category: t('cat.savings'), type: 'savings', amount: c.amount })))
+  state.ledger.forEach((entry) => {
+    const account = state.accounts.find((item) => item.id === entry.accountId)
+    rows.push({
+      month: entry.date.slice(0, 7), date: entry.date, name: entry.description,
+      category: entry.categoryId ? categoryById(state, entry.categoryId).name : entry.type,
+      type: entry.type, amount: entry.amount, account: account?.name ?? '',
+    })
+  })
   for (const key of sorted) {
     resolveLines(state, key).filter((l) => !l.skipped).forEach((l) =>
       rows.push({ month: key, date: `${key}-${String(Math.min(l.dayOfMonth ?? 1, daysInMonth(key))).padStart(2, '0')}`, name: l.name, category: categoryById(state, l.categoryId).name, type: 'recurring', amount: l.amount }))
