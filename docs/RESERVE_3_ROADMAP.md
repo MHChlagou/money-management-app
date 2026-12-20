@@ -34,7 +34,8 @@ The current localStorage store also remains the active persistence layer. Indexe
 - Added a bilingual Accounts workspace: create/archive accounts, record income and expenses, post paired transfers, and inspect current balances and recent movements.
 - CSV export now includes ledger entries and account names; archived accounts can be restored.
 - Backup import validates account records, transaction references, dates, and balanced transfer pairs.
-- Added explicit account reconciliation adjustments and deterministic duplicate fingerprints for future statement imports. Existing monthly recurring budgets remain a separate planning layer.
+- Added explicit account reconciliation adjustments and deterministic duplicate fingerprints.
+- Added offline CSV statement import with comma/semicolon parsing, localized decimal amounts, date normalization, row-level validation, duplicate preview, and selective import. Existing monthly recurring budgets remain a separate planning layer.
 - Later: statement reconciliation and duplicate detection.
 
 ### 3.2 — IndexedDB
