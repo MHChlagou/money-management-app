@@ -265,7 +265,7 @@ export function AccountsPage() {
               const positive = entry.amount > 0
               return <div key={entry.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunk">{entry.type === 'income' ? <ArrowDownLeft size={17} /> : entry.type === 'expense' ? <ArrowUpRight size={17} /> : <ArrowLeftRight size={17} />}</span>
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{entry.description}</p><p className="text-xs text-muted">{entry.date} · {account?.name ?? t('accounts.unknownAccount')}</p></div>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{entry.description}</p><p className="text-xs text-muted">{entry.date} · {account?.name ?? t('accounts.unknownAccount')}{entry.categoryId ? ` · ${categoryName(entry.categoryId, state.categories.find((category) => category.id === entry.categoryId)?.name ?? t('accounts.category'))}` : ''}</p></div>
                 <p className={`shrink-0 text-sm font-semibold tabular-nums ${positive ? 'text-tide-700 dark:text-tide-300' : 'text-ink'}`}>{positive ? '+' : ''}{formatMoney(entry.amount, state.currency)}</p>
               </div>
             })}
