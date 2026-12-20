@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { emptyMonth, emptyState, type AppState, type MonthRecord, type OneOffExpense } from './types'
 import { migrate } from './migrations'
+import { mirrorStateToIndexedDB } from './indexedDb.js'
 export { migrate } from './migrations'
 
 /**
@@ -31,12 +32,22 @@ const load = (): AppState => {
 }
 
 let state: AppState = load()
+let indexedDbQueue: Promise<unknown> = Promise.resolve()
+const mirrorToIndexedDb = (snapshot: AppState) => {
+  // Preserve write order so a slow earlier snapshot cannot overwrite a newer one.
+  indexedDbQueue = indexedDbQueue
+    .then(() => mirrorStateToIndexedDB(snapshot))
+    .catch(() => false)
+}
+mirrorToIndexedDb(state)
+
 const listeners = new Set<() => void>()
 
 const persist = () => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     setStorageStatus('saved')
+    mirrorToIndexedDb(state)
   } catch (err) {
     console.error('Could not persist state', err)
     setStorageStatus('error')
@@ -92,6 +103,7 @@ if (typeof window !== 'undefined') {
     try {
       state = migrate(JSON.parse(event.newValue))
       setStorageStatus('saved')
+      mirrorToIndexedDb(state)
       listeners.forEach((listener) => listener())
     } catch (err) {
       console.error('Could not apply storage update from another tab', err)
