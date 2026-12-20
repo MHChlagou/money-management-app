@@ -8,7 +8,7 @@ const compile = (value) => ts.transpile(value, { module: ts.ModuleKind.ESNext, t
 const moneyUrl = new URL('../src/lib/money.js', import.meta.url).href
 const javascript = compile(source).replace("from './money.js'", `from '${moneyUrl}'`)
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`
-const { appendLedgerTransaction, createTransfer, accountBalance, reconcileAccount, findDuplicateTransactions } = await import(moduleUrl)
+const { appendLedgerTransaction, createTransfer, accountBalance, reconcileAccount, findDuplicateTransactions, accountOverview } = await import(moduleUrl)
 
 const accounts = [
   { id: 'bank', name: 'Main bank', type: 'bank', openingBalance: 1000, createdAt: '2026-01-01T00:00:00.000Z' },
@@ -115,4 +115,15 @@ test('detects imported duplicates despite harmless description spacing and casin
     tx({ id: 'new-3', amount: -8, type: 'expense', description: 'Lunch' }),
   ]
   assert.deepEqual(findDuplicateTransactions(existing, incoming).map((entry) => entry.id), ['new-1', 'new-3'])
+})
+
+test('calculates total assets, liabilities and net worth across accounts', () => {
+  const overview = accountOverview(accounts, [
+    tx({ id: 'bank-income', amount: 500 }),
+    tx({ id: 'cash-expense', accountId: 'cash', amount: -30, type: 'expense' }),
+  ])
+  assert.equal(overview.assets, 1570)
+  assert.equal(overview.liabilities, 250)
+  assert.equal(overview.netWorth, 1320)
+  assert.equal(overview.accountCount, 3)
 })
