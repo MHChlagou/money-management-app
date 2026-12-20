@@ -105,7 +105,7 @@ try {
   if (!online) throw new Error('Reserve did not render online')
 
   await waitFor(
-    '(async () => { try { const registration = await navigator.serviceWorker.ready; return Boolean(registration.active) } catch { return false } })()',
+    '(async () => { const registrations = await navigator.serviceWorker.getRegistrations(); return registrations.some((registration) => registration.active?.state === "activated") })()',
     'the PWA service worker to activate',
   )
 
@@ -129,16 +129,11 @@ try {
     connectionType: 'none',
   })
   await send('Page.reload')
-  const offline = await waitFor(
-    '({ online: navigator.onLine, controlled: Boolean(navigator.serviceWorker.controller), text: document.querySelector("#root")?.innerText?.trim() || "" })',
-    'the offline app shell to reload',
-  ).catch(() => null)
-
   const offlineResult = await waitFor(
     '(() => { const text = document.querySelector("#root")?.innerText?.trim() || ""; return !navigator.onLine && Boolean(navigator.serviceWorker.controller) && text.length > 0 ? text : false })()',
     'Reserve to render after an offline reload',
   )
-  if (!offlineResult) throw new Error(`Offline reload failed: ${JSON.stringify(offline)}`)
+  if (!offlineResult) throw new Error('Offline reload did not render the app shell')
   process.stdout.write('PASS: GitHub Pages PWA installs its service worker and reloads the app shell while offline\n')
 } finally {
   stop()
