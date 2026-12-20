@@ -20,13 +20,32 @@ export const isIndexedDbEnvelope = (value) =>
 
 const openDatabase = (factory) => new Promise((resolve, reject) => {
   const request = factory.open(DATABASE_NAME, DATABASE_VERSION)
+  let settled = false
   request.onupgradeneeded = () => {
     const db = request.result
     if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME)
   }
-  request.onsuccess = () => resolve(request.result)
-  request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'))
-  request.onblocked = () => reject(new Error('IndexedDB upgrade is blocked by another tab'))
+  request.onsuccess = () => {
+    const db = request.result
+    // A blocked request can later succeed after another tab closes. Do not leak that connection.
+    if (settled) {
+      db.close()
+      return
+    }
+    settled = true
+    db.onversionchange = () => db.close()
+    resolve(db)
+  }
+  request.onerror = () => {
+    if (settled) return
+    settled = true
+    reject(request.error ?? new Error('IndexedDB open failed'))
+  }
+  request.onblocked = () => {
+    if (settled) return
+    settled = true
+    reject(new Error('IndexedDB upgrade is blocked by another tab'))
+  }
 })
 
 const requestResult = (request) => new Promise((resolve, reject) => {
