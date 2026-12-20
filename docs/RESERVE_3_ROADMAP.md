@@ -55,6 +55,7 @@ The current localStorage store also remains the active persistence layer. Indexe
 - [x] Add a validated IndexedDB snapshot read path and explicit, confirmation-gated recovery from Settings.
 - [x] Add interrupted-write and blocked-upgrade regression tests; real-browser storage-eviction coverage remains pending.
 - IndexedDB connections now close on version changes and late success after a blocked upgrade.
+- Recovery snapshot envelopes now validate timestamps and core v4 collection shapes before being offered for restore; backup import performs the deeper record/reference validation.
 - [x] Prevent empty or invalid localStorage bootstrap from overwriting an existing IndexedDB recovery snapshot.
 - [x] Hold writes while recovery is pending and expose a bilingual recovery banner with a direct Settings link.
 - [x] Add migration purity and v4 idempotence regression tests.
