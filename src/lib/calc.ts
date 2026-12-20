@@ -147,8 +147,7 @@ export const byKind = (lines: ResolvedLine[], currency = 'EUR') => {
 }
 
 /** Recurring payments due within the next `days` days from today, crossing into next month if needed. */
-export const upcomingPayments = (state: AppState, days = 7): (DayEntry & { monthKey: string })[] => {
-  const now = new Date()
+export const upcomingPayments = (state: AppState, days = 7, now = new Date()): (DayEntry & { monthKey: string })[] => {
   const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   const today = now.getDate()
   const last = daysInMonth(nowKey)
@@ -183,7 +182,7 @@ export const entriesByDay = (state: AppState, key: string): Map<number, DayEntry
 }
 
 /** Monthly-equivalent cost of a recurring item, for "what does this really cost per month". */
-export const monthlyEquivalent = (item: RecurringItem) => item.amount / (item.intervalMonths || 1)
+export const monthlyEquivalent = (item: RecurringItem, currency = 'EUR') => roundMoney(item.amount / (item.intervalMonths || 1), currency)
 
 export interface SpendingPace {
   /** Days left in the month, today included. 0 for past months. */
@@ -206,11 +205,11 @@ export const spendingPace = (state: AppState, key: string, now = new Date()): Sp
   const isCurrent = key === nowKey
   const daysLeft = isCurrent ? days - now.getDate() + 1 : key > nowKey ? days : 0
   const perDay = daysLeft > 0 ? Math.max(0, s.remaining) / daysLeft : 0
-  const flexible = s.income - s.fixed - s.setAside
+  const flexible = subtractMoney(subtractMoney(s.income, s.fixed, state.currency), s.setAside, state.currency)
   if (!isCurrent || flexible <= 0) return { daysLeft, perDay, isCurrent, ahead: null }
   const today = now.getDate()
   const spentSoFar = sum(getMonth(state, key).oneOffs.filter((e) => Number(e.date.slice(8, 10)) <= today).map((e) => e.amount), state.currency)
-  return { daysLeft, perDay, isCurrent, ahead: flexible * (today / days) - spentSoFar }
+  return { daysLeft, perDay, isCurrent, ahead: subtractMoney(roundMoney(flexible * (today / days), state.currency), spentSoFar, state.currency) }
 }
 
 /** One point per day with what is left after everything dated up to and including that day. Day 0 is the start. */
@@ -293,14 +292,14 @@ export const recentExpenses = (state: AppState, limit = 6): RecentExpense[] => {
 }
 
 /** Progress of a credit with an end month: payments made, payments left, remaining balance. */
-export const creditProgress = (item: RecurringItem, nowKey: string) => {
+export const creditProgress = (item: RecurringItem, nowKey: string, currency = 'EUR') => {
   if (!item.endMonth) return null
   const interval = item.intervalMonths || 1
   const total = Math.floor(monthsBetween(item.startMonth, item.endMonth) / interval) + 1
   // Counts every charge month up to and including the current one, since this month's payment is already in the budget.
   const done = nowKey < item.startMonth ? 0 : Math.min(total, Math.floor(monthsBetween(item.startMonth, nowKey) / interval) + 1)
   const left = Math.max(0, total - done)
-  return { total, done, left, remaining: roundMoney(left * item.amount), ratio: total > 0 ? done / total : 0 }
+  return { total, done, left, remaining: roundMoney(left * item.amount, currency), ratio: total > 0 ? done / total : 0 }
 }
 
 /** Next month key on or after `fromKey` in which the item is charged, or null if it has ended. */
@@ -331,9 +330,8 @@ export const categoryDeltas = (state: AppState, key: string) => {
 }
 
 /** Flat list of every expense line across all months, for CSV export. */
-export const allTransactions = (state: AppState) => {
-  // Every month from the earliest record or recurring start up to the latest record or today (capped at 10 years).
-  const now = new Date()
+export const allTransactions = (state: AppState, now = new Date()) => {
+  // Every month from the earliest record or recurring start up to the latest record or supplied date (capped at 10 years).
   const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   const candidates = [...Object.keys(state.months), ...state.recurring.map((r) => r.startMonth), nowKey].filter((k) => /^\d{4}-\d{2}$/.test(k)).sort()
   const first = candidates[0] ?? nowKey
