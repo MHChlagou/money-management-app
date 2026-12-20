@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, Wallet } from 'lucide-react'
 import { AmountInput, Button, Card, Empty, Field, PageHeader, Pill, Select } from '../components/ui'
-import { accountBalance, appendLedgerTransaction, createTransfer, reconcileAccount } from '../lib/ledger'
+import { accountBalance, appendLedgerTransaction, createTransfer, findDuplicateTransactions, reconcileAccount } from '../lib/ledger'
+import { parseStatementCsv, type StatementImportResult } from '../lib/statementImport'
 import { formatMoney, parseAmount } from '../lib/format'
 import { newId } from '../lib/id'
 import { showToast } from '../lib/toast'
@@ -28,6 +29,7 @@ export function AccountsPage() {
   const [transferDate, setTransferDate] = useState(today)
   const [statementBalance, setStatementBalance] = useState('')
   const [reconcileDate, setReconcileDate] = useState(today)
+  const [statementPreview, setStatementPreview] = useState<{ accountId: string; result: StatementImportResult } | null>(null)
   const [error, setError] = useState('')
 
   const activeAccounts = state.accounts.filter((account) => !account.archived)
@@ -65,6 +67,32 @@ export function AccountsPage() {
       setAmount('')
       setError('')
       showToast(t('accounts.entrySaved'))
+    } catch (e) { setError((e as Error).message) }
+  }
+
+  const previewStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!currentAccount) { setError(t('accounts.createFirst')); return }
+    try {
+      const result = parseStatementCsv(await file.text(), currentAccount.id, state.ledger, { currency: state.currency })
+      setStatementPreview({ accountId: currentAccount.id, result })
+      setError('')
+    } catch (e) { setStatementPreview(null); setError((e as Error).message) }
+    event.target.value = ''
+  }
+
+  const importStatement = () => {
+    if (!statementPreview) return
+    try {
+      const duplicates = findDuplicateTransactions(state.ledger, statementPreview.result.transactions, state.currency)
+      const duplicateIds = new Set(duplicates.map((entry) => entry.id))
+      const unique = statementPreview.result.transactions.filter((entry) => !duplicateIds.has(entry.id))
+      const ledger = unique.reduce((current, entry) => appendLedgerTransaction(state.accounts, current, entry, state.currency), state.ledger)
+      if (unique.length) setState((s) => ({ ...s, ledger }))
+      setStatementPreview(null)
+      setError('')
+      showToast(t('accounts.imported', { n: unique.length }))
     } catch (e) { setError((e as Error).message) }
   }
 
@@ -167,6 +195,25 @@ export function AccountsPage() {
           )}
         </Card>
       </div>
+
+      {activeAccounts.length > 0 && (
+        <Card>
+          <h2 className="mb-2 font-display text-lg font-semibold">{t('accounts.importStatement')}</h2>
+          <p className="mb-4 text-sm text-muted">{t('accounts.importHint', { name: currentAccount?.name ?? '' })}</p>
+          <Field label={t('accounts.selectCsv')}><input type="file" accept=".csv,text/csv" onChange={previewStatement} className="block w-full text-sm text-muted file:mr-3 file:rounded-full file:border-0 file:bg-sunk file:px-4 file:py-2 file:text-sm file:font-semibold file:text-ink" /></Field>
+          {statementPreview && (
+            <div className="mt-4 space-y-3 rounded-xl bg-sunk p-3">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <span>{t('accounts.importValid', { n: statementPreview.result.transactions.length })}</span>
+                <span>{t('accounts.importDuplicates', { n: statementPreview.result.duplicates.length })}</span>
+                <span>{t('accounts.importInvalid', { n: statementPreview.result.invalid.length })}</span>
+              </div>
+              {statementPreview.result.invalid.length > 0 && <ul className="space-y-1 text-xs text-ebb-700 dark:text-ebb-300">{statementPreview.result.invalid.slice(0, 5).map((issue) => <li key={issue.row}>{t('accounts.rowError', { row: issue.row, reason: issue.reason })}</li>)}</ul>}
+              <Button type="button" onClick={importStatement} disabled={statementPreview.result.transactions.length === 0}>{t('accounts.importAction')}</Button>
+            </div>
+          )}
+        </Card>
+      )}
 
       {activeAccounts.length > 0 && (
         <Card>
