@@ -52,7 +52,8 @@ export const parseBackup = (input: unknown): unknown => {
   if (candidate.pots !== undefined && !Array.isArray(candidate.pots)) throw new Error('Invalid backup: pots must be an array')
 
   for (const [month, record] of Object.entries(candidate.months)) {
-    if (!/^\d{4}-\d{2}$/.test(month)) throw new Error(`Invalid backup: invalid month key ${month}`)
+    const monthMatch = /^(\d{4})-(\d{2})$/.exec(month)
+    if (!monthMatch || Number(monthMatch[2]) < 1 || Number(monthMatch[2]) > 12) throw new Error(`Invalid backup: invalid month key ${month}`)
     assertSafeRecord(record, `months.${month}`)
     if (record.oneOffs !== undefined && !Array.isArray(record.oneOffs)) throw new Error(`Invalid backup: months.${month}.oneOffs must be an array`)
   }
