@@ -10,11 +10,13 @@ const encoded = Buffer.from(javascript).toString('base64')
 const { createBackup, parseBackup, parseBackupText, BACKUP_VERSION } = await import(`data:text/javascript;base64,${encoded}`)
 
 const validState = {
-  version: 3,
+  version: 4,
   recurring: [],
   months: { '2026-12': { extraIncome: 0, overrides: {}, oneOffs: [] } },
   categories: [],
   pots: [],
+  accounts: [],
+  ledger: [],
 }
 
 test('creates and parses a versioned backup envelope', () => {
@@ -43,4 +45,29 @@ test('rejects unsafe object keys and oversized imports', () => {
 
 test('reports invalid JSON clearly', () => {
   assert.throws(() => parseBackupText('{invalid'), /not valid JSON/)
+})
+
+test('validates account references and balanced transfer pairs in v4 backups', () => {
+  const accountA = { id: 'bank', name: 'Bank', type: 'bank', openingBalance: 500, createdAt: '2026-01-01T00:00:00.000Z' }
+  const accountB = { id: 'cash', name: 'Cash', type: 'cash', openingBalance: 20, createdAt: '2026-01-01T00:00:00.000Z' }
+  const common = { date: '2026-02-01', type: 'transfer', description: 'Move money', transferId: 'move-1', createdAt: '2026-02-01T10:00:00.000Z' }
+  const state = {
+    ...validState, accounts: [accountA, accountB],
+    ledger: [
+      { ...common, id: 'out', accountId: 'bank', amount: -50 },
+      { ...common, id: 'in', accountId: 'cash', amount: 50 },
+    ],
+  }
+  assert.deepEqual(parseBackup(state), state)
+  assert.throws(() => parseBackup({ ...state, ledger: [{ ...state.ledger[0], accountId: 'missing' }] }), /unknown account/)
+  assert.throws(() => parseBackup({ ...state, ledger: [state.ledger[0]] }), /balanced pair/)
+  assert.throws(() => parseBackup({ ...state, ledger: [state.ledger[0], { ...state.ledger[1], amount: 49 }] }), /balanced pair/)
+})
+
+test('rejects malformed account and ledger records in backups', () => {
+  const account = { id: 'bank', name: 'Bank', type: 'bank', openingBalance: 10, createdAt: '2026-01-01T00:00:00.000Z' }
+  assert.throws(() => parseBackup({ ...validState, accounts: {} }), /accounts must be an array/)
+  assert.throws(() => parseBackup({ ...validState, accounts: [{ ...account, type: 'unknown' }] }), /invalid account type/)
+  assert.throws(() => parseBackup({ ...validState, accounts: [account, account] }), /account ids must be unique/)
+  assert.throws(() => parseBackup({ ...validState, accounts: [account], ledger: [{ id: 'bad', accountId: 'bank', date: '2026-02-30', amount: -1, type: 'expense', description: 'bad', createdAt: 'now' }] }), /invalid transaction date/)
 })
