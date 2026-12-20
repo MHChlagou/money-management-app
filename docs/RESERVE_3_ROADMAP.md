@@ -60,7 +60,8 @@ The current localStorage store also remains the active persistence layer. Indexe
 - [x] Prevent empty or invalid localStorage bootstrap from overwriting an existing IndexedDB recovery snapshot.
 - [x] Hold writes while recovery is pending and expose a bilingual recovery banner with a direct Settings link.
 - [x] Add migration purity and v4 idempotence regression tests.
-- [ ] Add real-browser IndexedDB integration and storage-eviction coverage.
+- [x] Add a native Chromium IndexedDB integration job covering schema upgrade, write/read verification, fresh-connection recovery reads, and deleted-database recovery behavior.
+- [ ] Validate browser-specific storage eviction/quota behavior across supported browsers.
 - [ ] Switch the active adapter only after full migration and rollback tests pass.
 - Keep export/import available as the recovery path; do not add a server dependency.
 
