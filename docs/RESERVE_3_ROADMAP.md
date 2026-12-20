@@ -9,6 +9,7 @@ Reserve remains a static PWA hosted on GitHub Pages. The core product must not r
 - Versioned backup envelope for new exports.
 - Backward-compatible import of existing raw v1-v3 JSON backups.
 - Pure, independently tested v1-v3 state migrations, including free-text categories and the v1/v2 salary-zero distinction.
+- Migration regression coverage verifies input immutability and idempotent re-migration of v4 state.
 - Import size limit (10 MiB), structural validation, month-key validation, and unsafe-property rejection.
 - CI workflow for pull requests and pushes to main: lint, tests, and production build.
 - GitHub Pages deployment remains unchanged and static.
@@ -56,7 +57,9 @@ The current localStorage store also remains the active persistence layer. Indexe
 - IndexedDB connections now close on version changes and late success after a blocked upgrade.
 - [x] Prevent empty or invalid localStorage bootstrap from overwriting an existing IndexedDB recovery snapshot.
 - [x] Hold writes while recovery is pending and expose a bilingual recovery banner with a direct Settings link.
-- [ ] Switch the active adapter only after migration and rollback tests pass.
+- [x] Add migration purity and v4 idempotence regression tests.
+- [ ] Add real-browser IndexedDB integration and storage-eviction coverage.
+- [ ] Switch the active adapter only after full migration and rollback tests pass.
 - Keep export/import available as the recovery path; do not add a server dependency.
 
 ### 3.3 — Planning and analytics (foundation in progress)
