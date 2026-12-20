@@ -34,3 +34,11 @@ test('rejects invalid values and unsafe totals', () => {
   assert.throws(() => fromMinorUnits(1.5), /safe integer/)
   assert.throws(() => sumMoney([Number.MAX_SAFE_INTEGER, 1]), /safe integer/)
 })
+
+test('builds one currency formatter per currency, not one per amount', () => {
+  const Original = Intl.NumberFormat
+  let built = 0
+  Intl.NumberFormat = class extends Original { constructor(...args) { super(...args); built += 1 } }
+  try { sumMoney(Array.from({ length: 500 }, () => 1.1), 'SEK') } finally { Intl.NumberFormat = Original }
+  assert.equal(built, 1)
+})

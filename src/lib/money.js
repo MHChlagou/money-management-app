@@ -5,12 +5,27 @@
  * These helpers normalize every arithmetic boundary to integer minor units, avoiding chained
  * IEEE-754 floating-point drift without forcing a destructive data migration.
  */
+const digitsByCurrency = new Map()
+
+/** Cached: building an Intl.NumberFormat per amount made the Insights page take hundreds of milliseconds. */
 export function fractionDigits(currency = 'EUR') {
-  try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
-  } catch {
-    return 2
+  let digits = digitsByCurrency.get(currency)
+  if (digits === undefined) {
+    try {
+      digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
+    } catch {
+      digits = 2
+    }
+    digitsByCurrency.set(currency, digits)
   }
+  return digits
+}
+
+/** Largest single amount accepted, so that totals stay within the safe integer range in every currency. */
+export const MAX_AMOUNT = 10_000_000_000
+
+export function isValidAmount(value) {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_AMOUNT
 }
 
 export function toMinorUnits(amount, currency = 'EUR') {
