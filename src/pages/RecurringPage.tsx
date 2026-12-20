@@ -11,8 +11,20 @@ import { appliesToMonth, categoryById, creditProgress, monthlyEquivalent, nextCh
 import { showToast } from '../lib/toast'
 import { requestRecurringEdit, useUi } from '../lib/ui'
 import { intervalLabel, kindLabel, useT } from '../lib/i18n'
+import { generateLoanSchedule } from '../lib/loan'
 
 const KIND_ORDER: RecurringKind[] = ['credit', 'bill', 'subscription', 'other']
+
+const loanProjection = (item: RecurringItem, currency: string) => {
+  if (!item.loanPrincipal || item.annualRatePct === undefined) return null
+  try {
+    return generateLoanSchedule({
+      principal: item.loanPrincipal, annualRatePct: item.annualRatePct, monthlyPayment: item.amount,
+      extraPayment: item.extraPayment, startMonth: item.startMonth, dayOfMonth: item.dayOfMonth,
+      intervalMonths: item.intervalMonths, currency,
+    })
+  } catch { return null }
+}
 
 export function RecurringPage() {
   const state = useAppState()
@@ -94,6 +106,7 @@ export function RecurringPage() {
                   const chargedNow = appliesToMonth(r, now)
                   const next = r.intervalMonths > 1 ? nextCharge(r, now) : null
                   const credit = kind === 'credit' ? creditProgress(r, now) : null
+                  const loan = kind === 'credit' ? loanProjection(r, state.currency) : null
                   return (
                     <li key={r.id} className={cx('py-3', !r.active && 'opacity-55')}>
                       <div className="flex items-center gap-3">
@@ -120,6 +133,9 @@ export function RecurringPage() {
                           {r.active ? <Pause size={16} /> : <Play size={16} />}
                         </button>
                       </div>
+                      {loan && (
+                        <p className="ml-13 mt-2 text-[12px] text-muted">{t('rec.loanSummary', { interest: money(loan.totalInterest, true), count: loan.installmentCount, payoff: loan.payoffDate ? formatDay(loan.payoffDate) : '' })}</p>
+                      )}
                       {credit && (
                         <div className="ml-13 mt-2.5 mr-12">
                           <div className="flex flex-wrap justify-between gap-x-3 text-[12px] text-muted">
