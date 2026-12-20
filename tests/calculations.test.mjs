@@ -21,7 +21,7 @@ calcSource = calcSource
   .replace("from './i18n'", `from '${i18nUrl}'`)
   .replace("from './format'", `from '${formatUrl}'`)
   .replace("from './money.js'", `from '${moneyUrl}'`)
-const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize } = await import(dataUrl(calcSource))
+const { resolveLines, appliesToMonth, entriesByDay, upcomingPayments, monthSetAside, potBalance, creditProgress, nextCharge, summarize, byCategory, dailyBalance } = await import(dataUrl(calcSource))
 
 const baseState = (overrides = {}) => ({
   version: 3, currency: 'EUR', savingsGoalPct: 20, defaultSalary: 3000, theme: 'dark', language: 'en',
@@ -107,6 +107,23 @@ test('savings contributions calculate net monthly movement and balance', () => {
   const state = baseState({ pots: [pot] })
   assert.equal(monthSetAside(state, '2026-02'), 210)
   assert.equal(potBalance(pot), 310)
+})
+
+test('category and daily savings totals round each grouped addition in currency precision', () => {
+  const state = baseState({
+    recurring: [recurring({ amount: 0.1 })],
+    months: { '2026-02': { salary: 10, extraIncome: 0, overrides: {}, oneOffs: [
+      { id: 'e1', name: 'Small item', amount: 0.2, categoryId: 'home', date: '2026-02-05' },
+    ] } },
+    pots: [{ id: 'p1', name: 'Tiny savings', icon: '💰', color: '#000000', contributions: [
+      { id: 'c1', date: '2026-02-05', amount: 0.1 },
+      { id: 'c2', date: '2026-02-05', amount: 0.2 },
+    ] }],
+  })
+  assert.equal(byCategory(state, '2026-02')[0].amount, 0.3)
+  const day = dailyBalance(state, '2026-02').find((point) => point.day === 5)
+  assert.equal(day.out, 0.6)
+  assert.equal(day.balance, 9.4)
 })
 
 test('credit progress counts only scheduled instalment months through the current month', () => {
