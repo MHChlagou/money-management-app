@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createIndexedDbEnvelope, isIndexedDbEnvelope } from '../src/lib/indexedDb.js'
+import { createIndexedDbEnvelope, isIndexedDbEnvelope, mirrorStateToIndexedDB } from '../src/lib/indexedDb.js'
 
 const state = { version: 4, currency: 'EUR', months: {}, accounts: [], ledger: [] }
 
@@ -21,4 +21,83 @@ test('accepts only supported IndexedDB envelopes with v4 state', () => {
   assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), version: 2 }), false)
   assert.equal(isIndexedDbEnvelope({ ...createIndexedDbEnvelope(state), state: { version: 3 } }), false)
   assert.equal(isIndexedDbEnvelope({ format: 'other', version: 1, savedAt: 'now', state }), false)
+})
+
+class FakeRequest {
+  result
+  error
+  onsuccess = null
+  onerror = null
+
+  succeed(value) {
+    this.result = value
+    queueMicrotask(() => this.onsuccess?.())
+  }
+}
+
+class FakeTransaction {
+  error
+  oncomplete = null
+  onabort = null
+  onerror = null
+
+  constructor(records) {
+    this.records = records
+  }
+
+  objectStore() {
+    return {
+      put: (value, key) => {
+        const request = new FakeRequest()
+        queueMicrotask(() => {
+          this.records.set(key, structuredClone(value))
+          request.result = key
+          request.onsuccess?.()
+          // Deliberately dispatch completion before promise continuations run.
+          this.oncomplete?.()
+        })
+        return request
+      },
+      get: (key) => {
+        const request = new FakeRequest()
+        queueMicrotask(() => {
+          request.result = structuredClone(this.records.get(key))
+          request.onsuccess?.()
+          this.oncomplete?.()
+        })
+        return request
+      },
+    }
+  }
+}
+
+const fakeIndexedDb = () => {
+  const records = new Map()
+  const db = {
+    objectStoreNames: { contains: () => true },
+    transaction: () => new FakeTransaction(records),
+    close() {},
+  }
+  return {
+    open() {
+      const request = new FakeRequest()
+      request.result = db
+      queueMicrotask(() => request.onsuccess?.())
+      return request
+    },
+    records,
+  }
+}
+
+test('mirrors and verifies a snapshot even when transaction completion precedes await continuation', async () => {
+  const factory = fakeIndexedDb()
+  assert.equal(await mirrorStateToIndexedDB(state, factory), true)
+  const stored = factory.records.get('app-state')
+  assert.equal(isIndexedDbEnvelope(stored), true)
+  assert.deepEqual(stored.state, state)
+})
+
+test('does not attempt IndexedDB persistence for unsupported state or missing factory', async () => {
+  assert.equal(await mirrorStateToIndexedDB(state, null), false)
+  assert.equal(await mirrorStateToIndexedDB({ ...state, version: 3 }, fakeIndexedDb()), false)
 })
