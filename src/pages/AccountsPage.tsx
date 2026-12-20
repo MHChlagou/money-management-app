@@ -1,0 +1,174 @@
+import { useState } from 'react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, Wallet } from 'lucide-react'
+import { AmountInput, Button, Card, Empty, Field, PageHeader, Pill, Select } from '../components/ui'
+import { accountBalance, appendLedgerTransaction, createTransfer } from '../lib/ledger'
+import { formatMoney, parseAmount } from '../lib/format'
+import { newId } from '../lib/id'
+import { showToast } from '../lib/toast'
+import { setState, useAppState } from '../lib/store'
+import type { AccountType, LedgerTransaction } from '../lib/types'
+import { useT } from '../lib/i18n'
+
+const today = () => new Date().toISOString().slice(0, 10)
+
+export function AccountsPage() {
+  const state = useAppState()
+  const t = useT()
+  const [name, setName] = useState('')
+  const [type, setType] = useState<AccountType>('bank')
+  const [opening, setOpening] = useState('')
+  const [selected, setSelected] = useState('')
+  const [entryType, setEntryType] = useState<'income' | 'expense'>('expense')
+  const [description, setDescription] = useState('')
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(today)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [transferAmount, setTransferAmount] = useState('')
+  const [transferDate, setTransferDate] = useState(today)
+  const [error, setError] = useState('')
+
+  const activeAccounts = state.accounts.filter((account) => !account.archived)
+  const currentAccount = activeAccounts.find((account) => account.id === selected) ?? activeAccounts[0]
+  const recent = [...state.ledger].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 12)
+
+  const addAccount = (event: React.FormEvent) => {
+    event.preventDefault()
+    const label = name.trim()
+    if (!label) return setError(t('accounts.nameRequired'))
+    const openingBalance = parseAmount(opening)
+    if (!Number.isFinite(openingBalance)) return setError(t('accounts.invalidAmount'))
+    const account = { id: newId(), name: label, type, openingBalance, createdAt: new Date().toISOString() }
+    setState((s) => ({ ...s, accounts: [...s.accounts, account] }))
+    setSelected(account.id)
+    setName('')
+    setOpening('')
+    setError('')
+    showToast(t('accounts.created', { name: label }))
+  }
+
+  const addEntry = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!currentAccount) return setError(t('accounts.createFirst'))
+    try {
+      const rawAmount = parseAmount(amount)
+      const transaction: LedgerTransaction = {
+        id: newId(), accountId: currentAccount.id, date, amount: entryType === 'expense' ? -Math.abs(rawAmount) : Math.abs(rawAmount),
+        type: entryType, description: description.trim(), createdAt: new Date().toISOString(),
+      }
+      const ledger = appendLedgerTransaction(state.accounts, state.ledger, transaction, state.currency)
+      setState((s) => ({ ...s, ledger }))
+      setDescription('')
+      setAmount('')
+      setError('')
+      showToast(t('accounts.entrySaved'))
+    } catch (e) { setError((e as Error).message) }
+  }
+
+  const moveMoney = (event: React.FormEvent) => {
+    event.preventDefault()
+    try {
+      const ledger = createTransfer(state.accounts, state.ledger, {
+        fromAccountId: from, toAccountId: to, amount: parseAmount(transferAmount), date: transferDate,
+        createdAt: new Date().toISOString(), transferId: newId(), outgoingId: newId(), incomingId: newId(),
+      }, state.currency)
+      setState((s) => ({ ...s, ledger }))
+      setTransferAmount('')
+      setError('')
+      showToast(t('accounts.transferSaved'))
+    } catch (e) { setError((e as Error).message) }
+  }
+
+  const archive = (id: string) => {
+    setState((s) => ({ ...s, accounts: s.accounts.map((account) => account.id === id ? { ...account, archived: true } : account) }))
+    setError('')
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('accounts.title')} sub={t('accounts.subtitle')} />
+      <section>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-semibold">{t('accounts.yourAccounts')}</h2>
+          <Pill>{t('accounts.count', { n: activeAccounts.length })}</Pill>
+        </div>
+        {activeAccounts.length === 0 ? <Empty>{t('accounts.empty')}</Empty> : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {activeAccounts.map((account) => (
+              <Card key={account.id} className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sunk"><Wallet size={19} /></span>
+                    <div className="min-w-0"><p className="truncate font-semibold">{account.name}</p><p className="text-xs text-muted">{t(`accounts.type.${account.type}`)}</p></div>
+                  </div>
+                  <button className="text-xs text-muted underline underline-offset-4" onClick={() => archive(account.id)}>{t('accounts.archive')}</button>
+                </div>
+                <p className="font-display text-2xl font-semibold tabular-nums">{formatMoney(accountBalance(account, state.ledger, state.currency), state.currency)}</p>
+                <button className="text-left text-xs font-medium text-tide-700 underline underline-offset-4 dark:text-tide-300" onClick={() => setSelected(account.id)}>{t('accounts.useForEntry')}</button>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="mb-4 font-display text-lg font-semibold">{t('accounts.addAccount')}</h2>
+          <form onSubmit={addAccount} className="space-y-3">
+            <Field label={t('accounts.name')}><input className="w-full min-h-11 rounded-xl border border-hairline bg-surface px-3 text-base text-ink outline-none focus:border-tide-500 dark:bg-night" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('accounts.nameHint')} required /></Field>
+            <Field label={t('accounts.accountType')}><Select value={type} onChange={(e) => setType(e.target.value as AccountType)}><option value="bank">{t('accounts.type.bank')}</option><option value="cash">{t('accounts.type.cash')}</option><option value="savings">{t('accounts.type.savings')}</option><option value="credit">{t('accounts.type.credit')}</option></Select></Field>
+            <Field label={t('accounts.openingBalance')}><AmountInput value={opening} onChange={setOpening} /></Field>
+            <Button type="submit"><Plus size={16} />{t('accounts.create')}</Button>
+          </form>
+        </Card>
+
+        <Card>
+          <h2 className="mb-4 font-display text-lg font-semibold">{t('accounts.addMovement')}</h2>
+          {activeAccounts.length === 0 ? <p className="text-sm text-muted">{t('accounts.createFirst')}</p> : (
+            <form onSubmit={addEntry} className="space-y-3">
+              <Field label={t('accounts.account')}><Select value={currentAccount?.id ?? ''} onChange={(e) => setSelected(e.target.value)}>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></Field>
+              <Field label={t('accounts.movementType')}><Select value={entryType} onChange={(e) => setEntryType(e.target.value as 'income' | 'expense')}><option value="expense">{t('accounts.expense')}</option><option value="income">{t('accounts.income')}</option></Select></Field>
+              <Field label={t('accounts.description')}><input className="w-full min-h-11 rounded-xl border border-hairline bg-surface px-3 text-base text-ink outline-none focus:border-tide-500 dark:bg-night" value={description} onChange={(e) => setDescription(e.target.value)} required /></Field>
+              <div className="grid grid-cols-2 gap-3"><Field label={t('accounts.amount')}><AmountInput value={amount} onChange={setAmount} required /></Field><Field label={t('accounts.date')}><input type="date" className="w-full min-h-11 rounded-xl border border-hairline bg-surface px-3 text-sm text-ink dark:bg-night" value={date} onChange={(e) => setDate(e.target.value)} required /></Field></div>
+              <Button type="submit">{t('accounts.saveMovement')}</Button>
+            </form>
+          )}
+        </Card>
+      </div>
+
+      {activeAccounts.length > 1 && (
+        <Card>
+          <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-semibold"><ArrowLeftRight size={19} />{t('accounts.transfer')}</h2>
+          <form onSubmit={moveMoney} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+            <Field label={t('accounts.from')}><Select value={from} onChange={(e) => setFrom(e.target.value)} required><option value="">{t('accounts.choose')}</option>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></Field>
+            <Field label={t('accounts.to')}><Select value={to} onChange={(e) => setTo(e.target.value)} required><option value="">{t('accounts.choose')}</option>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></Field>
+            <Field label={t('accounts.amount')}><AmountInput value={transferAmount} onChange={setTransferAmount} required /></Field>
+            <Field label={t('accounts.date')}><input type="date" className="w-full min-h-11 rounded-xl border border-hairline bg-surface px-3 text-sm text-ink dark:bg-night" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} required /></Field>
+            <div className="sm:col-span-2 lg:col-span-4"><Button type="submit"><ArrowLeftRight size={16} />{t('accounts.postTransfer')}</Button></div>
+          </form>
+          <p className="mt-3 text-xs text-muted">{t('accounts.transferHint')}</p>
+        </Card>
+      )}
+
+      {error && <p role="alert" className="rounded-xl border border-ebb-500/30 bg-ebb-50 px-3 py-2 text-sm text-ebb-800 dark:bg-ebb-400/10 dark:text-ebb-200">{error}</p>}
+
+      <section>
+        <h2 className="mb-3 font-display text-lg font-semibold">{t('accounts.recent')}</h2>
+        {recent.length === 0 ? <Empty>{t('accounts.noMovements')}</Empty> : (
+          <Card className="divide-y divide-hairline !p-0">
+            {recent.map((entry) => {
+              const account = state.accounts.find((item) => item.id === entry.accountId)
+              const positive = entry.amount > 0
+              return <div key={entry.id} className="flex items-center gap-3 px-4 py-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunk">{entry.type === 'income' ? <ArrowDownLeft size={17} /> : entry.type === 'expense' ? <ArrowUpRight size={17} /> : <ArrowLeftRight size={17} />}</span>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{entry.description}</p><p className="text-xs text-muted">{entry.date} · {account?.name ?? t('accounts.unknownAccount')}</p></div>
+                <p className={`shrink-0 text-sm font-semibold tabular-nums ${positive ? 'text-tide-700 dark:text-tide-300' : 'text-ink'}`}>{positive ? '+' : ''}{formatMoney(entry.amount, state.currency)}</p>
+              </div>
+            })}
+          </Card>
+        )}
+      </section>
+      <p className="text-xs text-muted">{t('accounts.ledgerNote')}</p>
+    </div>
+  )
+}
