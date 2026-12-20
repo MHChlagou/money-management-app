@@ -7,7 +7,7 @@ import { ForecastList } from '../components/Forecast'
 import { PaceNeedle, ReserveGauge, StatCard } from '../components/StatCard'
 import { CategoryDonut, TrendChart, YearChart } from '../components/charts'
 import { useAppState } from '../lib/store'
-import { budgetStatus, byKind, categoryDeltas, forecast, potBalance, resolveLines, summarize, totalSaved, trend, yearTrend } from '../lib/calc'
+import { budgetStatus, byKind, categoryDeltas, emergencyFundCoverage, forecast, potBalance, resolveLines, summarize, totalSaved, trend, yearTrend } from '../lib/calc'
 import { suggestions, type Severity } from '../lib/insights'
 import { formatMoney, formatPct } from '../lib/format'
 import { currentMonthKey, formatMonth, shiftMonth, splitKey } from '../lib/months'
@@ -31,6 +31,8 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
   const tips = suggestions(state, monthKey)
   const cats = categoryDeltas(state, monthKey)
   const budgets = budgetStatus(state, monthKey)
+  const emergency = emergencyFundCoverage(state, monthKey)
+  const hasEmergencySetup = state.pots.some((pot) => pot.isEmergencyFund) && state.categories.some((category) => category.essential)
   const points = trend(state, monthKey, 6)
   const year = yearTrend(state, monthKey)
   const kinds = byKind(resolveLines(state, monthKey))
@@ -161,6 +163,19 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
               </ul>
             </Card>
           )}
+
+          <Card className="order-3">
+            <SectionTitle sub={t('ins.emergencySub')}>{t('ins.emergencyTitle')}</SectionTitle>
+            {!hasEmergencySetup ? <Empty>{t('ins.emergencyMissing')}</Empty> : (
+              <div className="space-y-3">
+                <div className="flex items-end justify-between gap-3">
+                  <div><p className="text-xs text-muted">{t('ins.coverage')}</p><p className="font-display text-3xl font-semibold tabular-nums">{emergency.coverageMonths === null ? '–' : t('ins.coverageMonths', { n: emergency.coverageMonths })}</p></div>
+                  <p className="text-right text-sm text-muted">{t('ins.emergencyBalance')}<br /><span className="font-semibold text-ink"><Money>{money(emergency.balance, true)}</Money></span></p>
+                </div>
+                <div className="flex justify-between border-t border-hairline pt-3 text-sm"><span className="text-muted">{t('ins.essentialMonthly')}</span><Money>{money(emergency.monthlyEssentialSpend, true)}</Money></div>
+              </div>
+            )}
+          </Card>
 
           <Card className="order-3">
             <SectionTitle sub={t('ins.byCategorySub')}>{t('ins.byCategory')}</SectionTitle>
