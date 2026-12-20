@@ -177,7 +177,7 @@ export function InsightsPage({ monthKey, onMonthChange }: { monthKey: string; on
             )}
           </Card>
 
-          <Card className="order-3">
+          <Card className="order-4">
             <SectionTitle sub={t('ins.byCategorySub')}>{t('ins.byCategory')}</SectionTitle>
             {cats.length === 0 ? <Empty>{t('ins.noExpenses')}</Empty> : (
               <>
